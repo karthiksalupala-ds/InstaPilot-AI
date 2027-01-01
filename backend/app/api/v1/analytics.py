@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from langchain_core.messages import HumanMessage, SystemMessage
 from sqlalchemy import func, or_, select, update
@@ -11,8 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_workspace_role
 from app.core.config import get_settings
+from app.core.crypto import decrypt_token
 from app.db.session import get_db
-from app.models.messaging import Message
+from app.models.instagram import InstagramAccount, OAuthToken
+from app.models.messaging import Conversation, Message
 from app.models.operations import AgentExecutionLog, Lead, Notification
 from app.models.tenant import WorkspaceMember
 from app.schemas.analytics import (
@@ -150,14 +153,14 @@ async def get_intent_radar(
     sample_texts = [m.strip() for m in recent_msgs if m and m.strip()][:15]
 
     top_questions: list[str] = []
-    reel_ideas: list[str] = []
+    reel_ideas: list[dict[str, str]] = []
     if sample_texts and get_settings().gemini_api_key:
         try:
             llm = get_chat_model("gemini", "gemini-3.5-flash-lite", 0.3)
             prompt = (
                 "Analyze these real Instagram follower DMs/comments and return ONLY valid JSON with keys "
                 '`"top_questions"` (array of up to 4 short clustered themes/questions) and '
-                '`"reel_ideas"` (array of up to 3 specific Reel or automation ideas based on what followers ask):\n\n'
+                '`"reel_ideas"` (array of up to 3 objects each with keys "title", "hook", "description", "automation_keyword"):\n\n'
                 + "\n".join(f"- {t[:180]}" for t in sample_texts)
             )
             resp = await llm.ainvoke([
@@ -174,7 +177,21 @@ async def get_intent_radar(
             if isinstance(parsed.get("top_questions"), list):
                 top_questions = [str(q) for q in parsed["top_questions"][:4]]
             if isinstance(parsed.get("reel_ideas"), list):
-                reel_ideas = [str(r) for r in parsed["reel_ideas"][:3]]
+                for item in parsed["reel_ideas"][:3]:
+                    if isinstance(item, dict):
+                        reel_ideas.append({
+                            "title": str(item.get("title") or "Reel Idea"),
+                            "hook": str(item.get("hook") or ""),
+                            "description": str(item.get("description") or ""),
+                            "automation_keyword": str(item.get("automation_keyword") or "LINK"),
+                        })
+                    elif isinstance(item, str) and item.strip():
+                        reel_ideas.append({
+                            "title": item.strip(),
+                            "hook": "",
+                            "description": "",
+                            "automation_keyword": "LINK",
+                        })
         except (ValueError, RuntimeError, OSError) as exc:
             logging.getLogger(__name__).warning("Intent radar LLM fallback: %s", exc)
 
@@ -182,8 +199,18 @@ async def get_intent_radar(
         top_questions = list(dict.fromkeys(sample_texts))[:4]
     if not reel_ideas:
         reel_ideas = [
-            "Reel: Behind-the-scenes workflow + 'Comment LINK for presets/tools'",
-            "Reel: Pricing & packages breakdown + 'Comment PRICE for details'",
+            {
+                "title": "Behind-the-Scenes Workflow",
+                "hook": "Want my exact editing setup & presets?",
+                "description": "Show a 20s edit breakdown and drop presets via DM.",
+                "automation_keyword": "LINK",
+            },
+            {
+                "title": "Packages & Pricing Breakdown",
+                "hook": "Here's what's included in our monthly pack",
+                "description": "Answer common pricing questions upfront.",
+                "automation_keyword": "PRICE",
+            },
         ]
 
     return {
@@ -191,6 +218,184 @@ async def get_intent_radar(
         "top_questions": top_questions,
         "reel_ideas": reel_ideas,
         "sample_count": len(sample_texts),
+    }
+
+
+@router.get("/analytics/insights-dashboard")
+async def get_insights_dashboard(
+    account_id: uuid.UUID | None = Query(default=None),
+    days: int = Query(default=30, ge=1, le=365),
+    caller: WorkspaceMember = Depends(require_workspace_role("owner", "admin", "operator", "viewer")),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Return charts data, peak hours, profile stats, and AI insights on top Reels."""
+    since = datetime.now(UTC) - timedelta(days=days)
+    msg_filter = [Message.workspace_id == caller.workspace_id, Message.created_at >= since]
+    conv_filter = [Conversation.workspace_id == caller.workspace_id]
+    if account_id is not None:
+        msg_filter.append(Message.instagram_account_id == account_id)
+        conv_filter.append(Conversation.instagram_account_id == account_id)
+
+    msgs = (
+        await db.execute(
+            select(Message.sender_type, Message.created_at).where(*msg_filter)
+        )
+    ).all()
+
+    # 14-day daily trend
+    today = datetime.now(UTC).date()
+    day_buckets: dict[str, dict[str, int]] = {}
+    for offset in range(13, -1, -1):
+        d = (today - timedelta(days=offset)).isoformat()
+        day_buckets[d] = {"customer": 0, "ai": 0}
+
+    # 8 x 3-hour activity buckets (Meta-style: 12a, 3a, 6a, 9a, 12p, 3p, 6p, 9p)
+    hour_labels = ["12a", "3a", "6a", "9a", "12p", "3p", "6p", "9p"]
+    hour_counts = [0] * 8
+
+    ai_replies = 0
+    human_replies = 0
+    for sender_type, created_at in msgs:
+        if created_at is None:
+            continue
+        d_str = created_at.date().isoformat()
+        if sender_type == "customer":
+            if d_str in day_buckets:
+                day_buckets[d_str]["customer"] += 1
+            # Convert UTC to IST (+5:30) for local creator active hours
+            ist_hour = (created_at + timedelta(hours=5, minutes=30)).hour
+            hour_counts[ist_hour // 3] += 1
+        elif sender_type == "ai_agent":
+            ai_replies += 1
+            if d_str in day_buckets:
+                day_buckets[d_str]["ai"] += 1
+        elif sender_type == "human_operator":
+            human_replies += 1
+
+    daily_series = [
+        {"date": k[5:], "customer": v["customer"], "ai": v["ai"]}
+        for k, v in day_buckets.items()
+    ]
+    hourly_activity = [
+        {"label": hour_labels[i], "count": hour_counts[i]} for i in range(8)
+    ]
+    peak_idx = max(range(8), key=lambda i: hour_counts[i])
+    peak_hour_label = hour_labels[peak_idx] if hour_counts[peak_idx] > 0 else "6p"
+
+    # Channel split
+    channel_rows = (
+        await db.execute(
+            select(Conversation.channel, func.count()).where(*conv_filter).group_by(Conversation.channel)
+        )
+    ).all()
+    channel_split = [
+        {"label": "DMs" if ch == "dm" else "Comments", "value": int(cnt)}
+        for ch, cnt in channel_rows
+    ]
+    reply_split = [
+        {"label": "AI Replies", "value": ai_replies},
+        {"label": "Human Replies", "value": human_replies},
+    ]
+
+    # Live IG profile & top Reels + AI "why it worked"
+    profile_stats: dict[str, Any] | None = None
+    top_reels: list[dict[str, Any]] = []
+    reel_analysis = ""
+
+    target_row = None
+    if account_id is not None:
+        target_row = (
+            await db.execute(
+                select(InstagramAccount, OAuthToken)
+                .join(OAuthToken, OAuthToken.instagram_account_id == InstagramAccount.id)
+                .where(
+                    InstagramAccount.id == account_id,
+                    InstagramAccount.workspace_id == caller.workspace_id,
+                )
+            )
+        ).first()
+
+    if target_row is not None:
+        acc, tok = target_row
+        token = decrypt_token(tok.encrypted_access_token)
+        base = "https://graph.facebook.com/v21.0" if get_settings().meta_login_config_id else "https://graph.instagram.com/v21.0"
+        try:
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                p_resp = await client.get(
+                    f"{base}/{acc.ig_user_id}",
+                    params={"fields": "followers_count,follows_count,media_count", "access_token": token},
+                )
+                if p_resp.status_code == 200:
+                    pdata = p_resp.json()
+                    profile_stats = {
+                        "ig_username": acc.ig_username,
+                        "followers_count": pdata.get("followers_count", 0),
+                        "follows_count": pdata.get("follows_count", 0),
+                        "media_count": pdata.get("media_count", 0),
+                    }
+                m_resp = await client.get(
+                    f"{base}/{acc.ig_user_id}/media",
+                    params={
+                        "fields": "id,caption,media_type,thumbnail_url,media_url,like_count,comments_count,timestamp",
+                        "limit": 24,
+                        "access_token": token,
+                    },
+                )
+                if m_resp.status_code == 200:
+                    raw_items = [
+                        it for it in m_resp.json().get("data", []) if isinstance(it, dict)
+                    ]
+                    raw_items.sort(
+                        key=lambda x: int(x.get("like_count") or 0) + int(x.get("comments_count") or 0) * 2,
+                        reverse=True,
+                    )
+                    top_reels = [
+                        {
+                            "id": str(it.get("id", "")),
+                            "caption": str(it.get("caption") or "No caption")[:120],
+                            "media_type": str(it.get("media_type") or "VIDEO"),
+                            "thumbnail_url": it.get("thumbnail_url") or it.get("media_url"),
+                            "like_count": int(it.get("like_count") or 0),
+                            "comments_count": int(it.get("comments_count") or 0),
+                            "timestamp": it.get("timestamp"),
+                        }
+                        for it in raw_items[:4]
+                    ]
+        except httpx.HTTPError as exc:
+            logging.getLogger(__name__).warning("Meta insights fetch failed: %s", exc)
+
+    if top_reels and get_settings().gemini_api_key:
+        try:
+            llm = get_chat_model("gemini", "gemini-3.5-flash-lite", 0.3)
+            summary_lines = "\n".join(
+                f"- {r['media_type']} ({r['like_count']} likes, {r['comments_count']} comments): {r['caption']}"
+                for r in top_reels
+            )
+            resp = await llm.ainvoke([
+                SystemMessage(content="You are an Instagram growth analyst. Give 2-3 crisp bullet insights in plain text."),
+                HumanMessage(
+                    content=(
+                        f"Explain briefly WHY these top Reels/Posts on @{profile_stats['ig_username'] if profile_stats else 'this account'} "
+                        "got the most engagement/followers and what pattern to repeat:\n" + summary_lines
+                    )
+                ),
+            ])
+            raw = resp.content
+            if isinstance(raw, list):
+                raw = "\n".join(str(b.get("text", "")) for b in raw if isinstance(b, dict) and b.get("text"))
+            reel_analysis = str(raw).strip()
+        except (ValueError, RuntimeError, OSError):
+            pass
+
+    return {
+        "profile": profile_stats,
+        "daily_series": daily_series,
+        "hourly_activity": hourly_activity,
+        "peak_hour_label": peak_hour_label,
+        "channel_split": channel_split,
+        "reply_split": reply_split,
+        "top_reels": top_reels,
+        "reel_analysis": reel_analysis,
     }
 
 
