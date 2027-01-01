@@ -124,6 +124,7 @@ export default function AccountHubPage() {
   const [mediaFilter, setMediaFilter] = useState<"all" | "reels" | "posts">("all");
   const [selectedMediaIds, setSelectedMediaIds] = useState<string[]>([]);
   const [allMediaMode, setAllMediaMode] = useState(true);
+  const [previewStep, setPreviewStep] = useState<"post" | "comments" | "dm">("dm");
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [ruleName, setRuleName] = useState("Send link on keyword");
   const [keywords, setKeywords] = useState<string[]>(["link"]);
@@ -604,159 +605,261 @@ export default function AccountHubPage() {
 
       {tab === "comments" && (
         <div className="grid gap-6 lg:grid-cols-12 items-start">
-          {/* Left: Instagram-style Reels & Posts Grid */}
-          <div className="lg:col-span-7 rounded-3xl border border-zinc-200 bg-white p-5 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-bold text-zinc-950">Instagram Content ({media.length})</h2>
-                <p className="text-xs text-zinc-500">Select Reels/Posts and give each its own DM link & button.</p>
-              </div>
-              <div className="flex items-center gap-2">
-                {selectedMediaIds.length > 0 && !allMediaMode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedMediaIds([]);
-                      setEditingRuleId(null);
-                    }}
-                    className="rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-200"
-                  >
-                    Clear ({selectedMediaIds.length})
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAllMediaMode(true);
-                    setSelectedMediaIds([]);
-                    setEditingRuleId(null);
-                  }}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    allMediaMode ? "bg-[#c8ff00] text-zinc-950 shadow-xs" : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-                  }`}
-                >
-                  All Posts & Reels
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1 border-b border-zinc-200">
-              {(["all", "reels", "posts"] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setMediaFilter(f)}
-                  className={`px-4 py-2 text-xs font-semibold capitalize border-b-2 transition ${
-                    mediaFilter === f ? "border-zinc-950 text-zinc-950" : "border-transparent text-zinc-500"
-                  }`}
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
-
-            {loadingMedia ? (
-              <div className="py-16 text-center text-xs text-zinc-400">Loading Instagram Reels & Posts...</div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {media
-                  .filter((m) =>
-                    mediaFilter === "reels" ? m.media_type === "VIDEO" : mediaFilter === "posts" ? m.media_type !== "VIDEO" : true
-                  )
-                  .map((item) => {
-                    const thumb = item.thumbnail_url || item.media_url;
-                    const active = !allMediaMode && selectedMediaIds.includes(item.id);
-                    const existingRule = findRuleForMedia(item.id);
-                    return (
-                      <div
-                        key={item.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => toggleMediaSelection(item.id)}
-                        onKeyDown={(e) => e.key === "Enter" && toggleMediaSelection(item.id)}
-                        className={`group relative aspect-[9/14] cursor-pointer overflow-hidden rounded-2xl bg-zinc-950 text-left transition-all ${
-                          active ? "ring-4 ring-[#c8ff00] scale-[0.99]" : "border border-zinc-200 hover:scale-[1.01]"
-                        }`}
-                      >
-                        {thumb ? (
-                          <img src={thumb} alt={item.caption?.slice(0, 30) || "Post"} className="h-full w-full object-cover" />
-                        ) : (
-                          <div className="flex h-full items-center justify-center text-xs text-zinc-400">{item.media_type}</div>
-                        )}
-                        {existingRule && (
-                          <>
-                            <span
-                              className={`absolute left-2.5 top-2.5 rounded-full px-2 py-0.5 text-[10px] font-bold shadow ${
-                                existingRule.is_enabled ? "bg-[#c8ff00] text-zinc-950" : "bg-zinc-800/85 text-zinc-300"
-                              }`}
-                            >
-                              {existingRule.is_enabled ? "Automated" : "Paused"}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void removeMediaAutomation(item.id, existingRule);
-                              }}
-                              className="absolute right-2.5 top-2.5 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-rose-600"
-                            >
-                              Remove ×
-                            </button>
-                          </>
-                        )}
-                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-3 pt-10 text-white">
-                          <div className="flex items-center justify-between text-[10px] text-zinc-300 mb-1">
-                            <span className="rounded-full bg-white/20 px-2 py-0.5 font-semibold">
-                              {item.media_type === "VIDEO" ? "Reel" : "Post"}
-                            </span>
-                            <span>♥ {item.like_count ?? 0} · 💬 {item.comments_count ?? 0}</span>
-                          </div>
-                          <div className="text-[11px] font-medium line-clamp-2">{item.caption || "No caption"}</div>
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
-          </div>
-
-          {/* Right: Mobile DM Preview + Settings Below */}
-          <div className="lg:col-span-5 space-y-4">
-            <div className="rounded-3xl border border-zinc-200 bg-dot-grid p-5 flex flex-col items-center">
-              <div className="w-full max-w-[260px] rounded-[34px] border-[6px] border-zinc-900 bg-zinc-950 p-3 text-white shadow-2xl">
-                <div className="mx-auto mb-2.5 h-1.5 w-14 rounded-full bg-zinc-800" />
-                <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2 px-1">
-                  <span className="text-xs font-semibold">{account ? `@${account.ig_username}` : "@account"}</span>
-                  <span className="text-[10px] text-zinc-400">
-                    {allMediaMode ? "All Posts" : `${selectedMediaIds.length} Selected`}
-                  </span>
-                </div>
-                <div className="my-3.5 space-y-2.5 min-h-[200px] px-1">
-                  <div className="flex justify-end">
-                    <span className="rounded-2xl bg-indigo-600 px-3 py-1.5 text-xs font-medium uppercase">
-                      {keywords[0] || "LINK"}
-                    </span>
-                  </div>
-                  <div className="rounded-2xl bg-zinc-800 px-3 py-2 text-xs text-zinc-100 space-y-2">
-                    <div>{replyText || "Set up a message..."}</div>
-                    {linkUrl.trim() && (
-                      <div className="rounded-xl bg-zinc-900 py-1.5 text-center text-xs font-bold text-[#c8ff00] border border-zinc-700">
-                        {buttonTitle || "Open Link"} →
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <div className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-[11px] text-zinc-500">
-                  Message...
-                </div>
-              </div>
-              <span className="mt-3 rounded-full bg-zinc-950 px-3.5 py-1 text-[11px] font-semibold text-white">
-                DM Button Preview
+          {/* Left: Sticky Dotted Canvas + Interactive iPhone Preview (Post | Comments | DM) */}
+          <div className="lg:col-span-6 lg:sticky lg:top-6 rounded-3xl border border-zinc-200 bg-dot-grid p-6 flex flex-col items-center">
+            <div className="w-full flex items-center justify-between mb-4">
+              <span className="text-xs font-bold text-zinc-900">Preview Automation</span>
+              <span className="rounded-full bg-white border border-zinc-200 px-3 py-0.5 text-[11px] font-semibold text-zinc-600">
+                {allMediaMode
+                  ? "Any Post or Reel"
+                  : selectedMediaIds.length === 1
+                    ? "1 Reel Selected"
+                    : `${selectedMediaIds.length} Selected`}
               </span>
             </div>
 
-            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-zinc-400">1. Trigger Keywords</div>
+            {(() => {
+              const previewMedia =
+                (!allMediaMode && selectedMediaIds.length > 0
+                  ? media.find((m) => m.id === selectedMediaIds[0])
+                  : media[0]) || null;
+              const previewThumb = previewMedia?.thumbnail_url || previewMedia?.media_url;
+
+              return (
+                <div className="w-full max-w-[275px] rounded-[36px] border-[6px] border-zinc-900 bg-zinc-950 p-3 text-white shadow-2xl">
+                  <div className="mx-auto mb-2.5 h-1.5 w-14 rounded-full bg-zinc-800" />
+                  <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2 px-1">
+                    <span className="text-xs font-semibold">
+                      {account ? `@${account.ig_username}` : "@account"}
+                    </span>
+                    <span className="text-[10px] uppercase tracking-wider text-zinc-400">
+                      {previewStep}
+                    </span>
+                  </div>
+
+                  {previewStep === "post" && (
+                    <div className="my-3 space-y-2">
+                      <div className="h-56 overflow-hidden rounded-2xl bg-zinc-900">
+                        {previewThumb ? (
+                          <img
+                            src={previewThumb}
+                            alt="Selected Reel preview"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full items-center justify-center text-xs text-zinc-500">
+                            Select a Reel on the right
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-zinc-300 line-clamp-2 px-1">
+                        {previewMedia?.caption || "Your selected Reel or Post"}
+                      </p>
+                    </div>
+                  )}
+
+                  {previewStep === "comments" && (
+                    <div className="my-3 space-y-3 min-h-[248px] px-1">
+                      <div className="rounded-xl bg-zinc-900 p-2.5 text-[11px] text-zinc-300">
+                        <span className="font-bold text-white">@follower</span>{" "}
+                        <span className="uppercase text-[#c8ff00] font-semibold">
+                          {keywords[0] || "LINK"}
+                        </span>{" "}
+                        please!
+                      </div>
+                      {publicCommentReply.trim() && (
+                        <div className="ml-5 rounded-xl bg-zinc-800 p-2.5 text-[11px] text-zinc-100">
+                          <span className="font-bold text-white">
+                            @{account?.ig_username || "you"}
+                          </span>{" "}
+                          {publicCommentReply}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {previewStep === "dm" && (
+                    <div className="my-3 space-y-2.5 min-h-[248px] px-1">
+                      <div className="flex justify-end">
+                        <span className="rounded-2xl bg-indigo-600 px-3 py-1.5 text-xs font-medium uppercase">
+                          {keywords[0] || "LINK"}
+                        </span>
+                      </div>
+                      <div className="text-center text-[10px] text-zinc-500">9:08 AM</div>
+                      <div className="rounded-2xl bg-zinc-800 px-3 py-2 text-xs text-zinc-100 space-y-2">
+                        <div>{replyText || "Set up a message..."}</div>
+                        {linkUrl.trim() && (
+                          <div className="rounded-xl bg-zinc-900 py-1.5 text-center text-xs font-bold text-[#c8ff00] border border-zinc-700">
+                            {buttonTitle || "Open Link"} →
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-[11px] text-zinc-500">
+                    Message...
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="mt-4 inline-flex rounded-full border border-zinc-200 bg-white p-1 shadow-xs">
+              {(["post", "comments", "dm"] as const).map((step) => (
+                <button
+                  key={step}
+                  type="button"
+                  onClick={() => setPreviewStep(step)}
+                  className={`rounded-full px-3.5 py-1 text-[11px] font-semibold capitalize transition ${
+                    previewStep === step
+                      ? "bg-zinc-950 text-white"
+                      : "text-zinc-600 hover:text-zinc-950"
+                  }`}
+                >
+                  {step}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Right: Numbered Step Cards */}
+          <div className="lg:col-span-6 space-y-4">
+            {/* Step 1: Pick Reel or Post */}
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                  1. When a user comments on ({media.length})
+                </div>
+                <div className="flex items-center gap-2">
+                  {selectedMediaIds.length > 0 && !allMediaMode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMediaIds([]);
+                        setEditingRuleId(null);
+                      }}
+                      className="rounded-full bg-zinc-100 px-3 py-1 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-200"
+                    >
+                      Clear ({selectedMediaIds.length})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAllMediaMode(true);
+                      setSelectedMediaIds([]);
+                      setEditingRuleId(null);
+                    }}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                      allMediaMode
+                        ? "bg-[#c8ff00] text-zinc-950"
+                        : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+                    }`}
+                  >
+                    Any Post or Reel
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1 border-b border-zinc-200">
+                {(["all", "reels", "posts"] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setMediaFilter(f)}
+                    className={`px-3 py-1.5 text-xs font-semibold capitalize border-b-2 transition ${
+                      mediaFilter === f
+                        ? "border-zinc-950 text-zinc-950"
+                        : "border-transparent text-zinc-500"
+                    }`}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+
+              {loadingMedia ? (
+                <div className="py-10 text-center text-xs text-zinc-400">
+                  Loading Instagram Reels & Posts...
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                  {media
+                    .filter((m) =>
+                      mediaFilter === "reels"
+                        ? m.media_type === "VIDEO"
+                        : mediaFilter === "posts"
+                          ? m.media_type !== "VIDEO"
+                          : true
+                    )
+                    .map((item) => {
+                      const thumb = item.thumbnail_url || item.media_url;
+                      const active = !allMediaMode && selectedMediaIds.includes(item.id);
+                      const existingRule = findRuleForMedia(item.id);
+                      return (
+                        <div
+                          key={item.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => toggleMediaSelection(item.id)}
+                          onKeyDown={(e) => e.key === "Enter" && toggleMediaSelection(item.id)}
+                          className={`group relative aspect-[9/14] cursor-pointer overflow-hidden rounded-xl bg-zinc-950 text-left transition-all ${
+                            active
+                              ? "ring-3 ring-[#c8ff00]"
+                              : "border border-zinc-200 hover:border-zinc-400"
+                          }`}
+                        >
+                          {thumb ? (
+                            <img
+                              src={thumb}
+                              alt={item.caption?.slice(0, 30) || "Post"}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full items-center justify-center text-[10px] text-zinc-400">
+                              {item.media_type}
+                            </div>
+                          )}
+                          {existingRule && (
+                            <>
+                              <span
+                                className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                                  existingRule.is_enabled
+                                    ? "bg-[#c8ff00] text-zinc-950"
+                                    : "bg-zinc-800/85 text-zinc-300"
+                                }`}
+                              >
+                                {existingRule.is_enabled ? "Auto" : "Paused"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void removeMediaAutomation(item.id, existingRule);
+                                }}
+                                className="absolute right-1.5 top-1.5 rounded-full bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold text-white hover:bg-rose-600"
+                              >
+                                ×
+                              </button>
+                            </>
+                          )}
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent p-2 pt-6 text-white">
+                            <div className="text-[10px] font-medium line-clamp-1">
+                              {item.caption || item.media_type}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+
+            {/* Step 2: Trigger Keywords */}
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                2. And their comment has
+              </div>
               <input
                 type="text"
                 value={ruleName}
@@ -804,7 +907,7 @@ export default function AccountHubPage() {
 
             <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
               <div className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                2. DM Message & Clickable Button
+                3. They will get a DM with
               </div>
               <textarea
                 rows={3}
