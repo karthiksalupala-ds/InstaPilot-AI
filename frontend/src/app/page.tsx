@@ -2,19 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Bot, Heart, Inbox, Instagram, MessageCircle, Sparkles, UserCheck } from "lucide-react";
+import { ArrowRight, Bot, Inbox, Instagram, MessageSquare, Sparkles, UserCheck } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { getStoredAuth } from "@/lib/auth";
-
-interface IgMediaItem {
-  id: string;
-  caption?: string;
-  media_type: string;
-  media_url?: string;
-  thumbnail_url?: string;
-  like_count?: number;
-  comments_count?: number;
-}
 
 interface OverviewKPIs {
   total_messages: number;
@@ -36,11 +26,21 @@ interface IgAccount {
   connection_status: string;
 }
 
+interface ConversationPreview {
+  id: string;
+  ig_username: string;
+  customer_username: string | null;
+  customer_ig_scoped_id: string;
+  channel: string;
+  status: string;
+  last_intent: string | null;
+  ai_summary: string | null;
+}
+
 export default function OverviewPage() {
   const [kpis, setKpis] = useState<OverviewKPIs | null>(null);
   const [accounts, setAccounts] = useState<IgAccount[]>([]);
-  const [feedAccountId, setFeedAccountId] = useState("");
-  const [media, setMedia] = useState<IgMediaItem[]>([]);
+  const [recentConvs, setRecentConvs] = useState<ConversationPreview[]>([]);
   const [signedIn, setSignedIn] = useState(true);
 
   useEffect(() => {
@@ -52,17 +52,12 @@ export default function OverviewPage() {
     Promise.all([
       apiFetch<OverviewKPIs>("/analytics/overview", auth),
       apiFetch<IgAccount[]>("/instagram/accounts", auth),
+      apiFetch<ConversationPreview[]>("/inbox/conversations", auth).catch(() => []),
     ])
-      .then(([kpiData, accData]) => {
+      .then(([kpiData, accData, convData]) => {
         setKpis(kpiData);
         setAccounts(accData);
-        const preferred = accData.find((a) => a.is_agent_enabled) || accData[0];
-        if (preferred) {
-          setFeedAccountId(preferred.id);
-          apiFetch<IgMediaItem[]>(`/instagram/accounts/${preferred.id}/media?limit=6`, auth)
-            .then(setMedia)
-            .catch(() => setMedia([]));
-        }
+        setRecentConvs(convData.slice(0, 5));
       })
       .catch(() => setSignedIn(false));
   }, []);
@@ -91,7 +86,7 @@ export default function OverviewPage() {
   }
 
   const cards = [
-    { label: "Connected Accounts", value: String(accounts.length), sub: `${accounts.filter((a) => a.is_agent_enabled).length} agents active`, icon: Instagram },
+    { label: "Connected Profiles", value: String(accounts.length), sub: `${accounts.filter((a) => a.is_agent_enabled).length} AI agents active`, icon: Instagram },
     { label: "Messages (30d)", value: String(kpis?.total_messages ?? 0), sub: `${kpis?.ai_sent_count ?? 0} AI replies sent`, icon: Inbox },
     { label: "Pending Approvals", value: String(kpis?.pending_approvals ?? 0), sub: `${kpis?.escalated_count ?? 0} escalated`, icon: Bot },
     { label: "Leads Captured", value: String(kpis?.total_leads ?? 0), sub: `${kpis?.converted_leads ?? 0} converted`, icon: UserCheck },
@@ -101,11 +96,9 @@ export default function OverviewPage() {
     <div className="space-y-8 max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
-            Hey{accounts[0] ? ` @${accounts[0].ig_username}` : ""}!
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Command Center</h1>
           <p className="text-sm text-zinc-500">
-            Manage your connected Instagram AI agents, automations, and live DMs.
+            Select a connected Instagram profile to configure Comment & DM automations, or open Unified Inbox.
           </p>
         </div>
         <Link
@@ -138,69 +131,9 @@ export default function OverviewPage() {
         })}
       </div>
 
-      {media.length > 0 && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold tracking-tight text-zinc-950">
-              Your Instagram Reels & Posts
-            </h2>
-            <Link href="/automation" className="text-xs font-semibold text-zinc-600 hover:text-zinc-950">
-              View all in Automation →
-            </Link>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {media.map((item) => {
-              const thumb = item.thumbnail_url || item.media_url;
-              return (
-                <div
-                  key={item.id}
-                  className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-950 text-white shadow-xs transition hover:shadow-md flex flex-col justify-between"
-                >
-                  <div className="relative h-64 bg-zinc-900">
-                    {thumb ? (
-                      <img
-                        src={thumb}
-                        alt={item.caption?.slice(0, 40) || "Instagram post"}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-xs text-zinc-400">
-                        {item.media_type}
-                      </div>
-                    )}
-                    <span className="absolute right-3 top-3 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide backdrop-blur">
-                      {item.media_type === "VIDEO" ? "Reel" : "Post"}
-                    </span>
-                  </div>
-                  <div className="p-4 space-y-3">
-                    <div className="flex items-center gap-4 text-xs text-zinc-300">
-                      <span className="inline-flex items-center gap-1">
-                        <Heart className="h-3.5 w-3.5" /> {item.like_count ?? 0}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <MessageCircle className="h-3.5 w-3.5" /> {item.comments_count ?? 0}
-                      </span>
-                    </div>
-                    <p className="text-xs text-zinc-200 line-clamp-2">
-                      {item.caption || "No caption"}
-                    </p>
-                    <Link
-                      href={`/accounts/${feedAccountId}?tab=comments&mediaId=${item.id}`}
-                      className="block w-full rounded-full bg-white py-2 text-center text-xs font-bold text-zinc-950 transition hover:bg-[#c8ff00]"
-                    >
-                      Set up Automation
-                    </Link>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold tracking-tight text-zinc-950">Connected Accounts</h2>
+          <h2 className="text-lg font-bold tracking-tight text-zinc-950">Connected Instagram Profiles</h2>
           <Link href="/accounts" className="text-xs font-semibold text-zinc-600 hover:text-zinc-950">
             Manage all →
           </Link>
@@ -234,16 +167,16 @@ export default function OverviewPage() {
                         : "bg-zinc-100 text-zinc-500"
                     }`}
                   >
-                    {acc.is_agent_enabled ? "Agent ON" : "Agent OFF"}
+                    {acc.is_agent_enabled ? "AI ON" : "AI OFF"}
                   </span>
                 </div>
 
                 <div className="flex gap-2">
                   <Link
-                    href={`/accounts/${acc.id}`}
+                    href={`/accounts/${acc.id}?tab=comments`}
                     className="flex-1 rounded-full bg-zinc-950 py-2 text-center text-xs font-semibold text-white transition hover:bg-zinc-800"
                   >
-                    Open Account Hub
+                    Reels & Comments
                   </Link>
                   <Link
                     href={`/accounts/${acc.id}?tab=dm`}
@@ -253,6 +186,51 @@ export default function OverviewPage() {
                   </Link>
                 </div>
               </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold tracking-tight text-zinc-950">Recent Conversations</h2>
+          <Link href="/inbox" className="text-xs font-semibold text-zinc-600 hover:text-zinc-950">
+            View all in Inbox →
+          </Link>
+        </div>
+
+        {recentConvs.length === 0 ? (
+          <div className="rounded-2xl border border-zinc-200 bg-white p-6 text-center text-xs text-zinc-500">
+            No conversations yet. Send a test DM or set up a Comment-to-DM automation on one of your profiles above.
+          </div>
+        ) : (
+          <div className="divide-y divide-zinc-100 rounded-2xl border border-zinc-200 bg-white shadow-xs">
+            {recentConvs.map((c) => (
+              <Link
+                key={c.id}
+                href="/inbox"
+                className="flex items-center justify-between gap-4 px-5 py-3.5 transition hover:bg-zinc-50"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="rounded-xl bg-zinc-100 p-2 text-zinc-700 shrink-0">
+                    <MessageSquare className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-xs font-bold text-zinc-950">
+                      <span>@{c.customer_username || c.customer_ig_scoped_id}</span>
+                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">
+                        @{c.ig_username} • {c.channel}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 truncate text-xs text-zinc-500">
+                      {c.ai_summary || c.last_intent || "Active thread"}
+                    </div>
+                  </div>
+                </div>
+                <span className="shrink-0 text-xs font-semibold text-zinc-700">
+                  Open →
+                </span>
+              </Link>
             ))}
           </div>
         )}
