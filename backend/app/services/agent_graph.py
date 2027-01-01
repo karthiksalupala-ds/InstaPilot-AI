@@ -130,9 +130,25 @@ async def run_agent_graph(
             "tools_called": [*state["tools_called"], {"name": "request_human_support", "args": {"reason": state["escalation_reason"]}}],
         }
 
+    def _extract_message_text(content: Any) -> str:
+        if isinstance(content, str):
+            return content
+        if isinstance(content, list):
+            parts: list[str] = []
+            for block in content:
+                if isinstance(block, dict):
+                    txt = block.get("text")
+                    if isinstance(txt, str) and txt:
+                        parts.append(txt)
+                elif isinstance(block, str) and block:
+                    parts.append(block)
+            if parts:
+                return "\n".join(parts)
+        return str(content)
+
     async def reason_node(state: AgentRunState) -> dict[str, Any]:
         ai_msg = await llm_with_tools.ainvoke(state["messages"])
-        text = ai_msg.content if isinstance(ai_msg.content, str) else str(ai_msg.content)
+        text = _extract_message_text(ai_msg.content)
         return {
             "messages": [*state["messages"], ai_msg],
             "draft_response": text,

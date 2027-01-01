@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
 
     default_llm_provider: str = "gemini"
-    default_llm_model: str = "gemini-2.5-flash"
+    default_llm_model: str = "gemini-3.5-flash-lite"
     gemini_api_key: str = ""
     groq_api_key: str = ""
 

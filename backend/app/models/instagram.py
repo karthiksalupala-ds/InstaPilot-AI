@@ -66,7 +66,7 @@ class Agent(Base):
         JSON, default=lambda: {"primary": "en", "auto_detect": True}, nullable=False
     )
     llm_provider: Mapped[str] = mapped_column(String(32), default="gemini", nullable=False)
-    llm_model: Mapped[str] = mapped_column(String(64), default="gemini-2.5-flash", nullable=False)
+    llm_model: Mapped[str] = mapped_column(String(64), default="gemini-3.5-flash-lite", nullable=False)
     temperature: Mapped[float] = mapped_column(Float, default=0.3, nullable=False)
     enabled_tools: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, nullable=False)
     tool_permissions: Mapped[dict[str, object]] = mapped_column(JSON, default=dict, nullable=False)

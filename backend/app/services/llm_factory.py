@@ -13,8 +13,11 @@ def get_chat_model(provider: str, model: str, temperature: float = 0.3) -> BaseC
     if normalized == "gemini":
         if not settings.gemini_api_key:
             raise ValueError("GEMINI_API_KEY is not configured")
+        resolved_model = (model or settings.default_llm_model).strip()
+        if resolved_model in {"gemini-2.5-flash", "gemini-2.0-flash"}:
+            resolved_model = "gemini-3.5-flash-lite"
         return ChatGoogleGenerativeAI(
-            model=model or settings.default_llm_model,
+            model=resolved_model,
             google_api_key=settings.gemini_api_key,
             temperature=temperature,
         )

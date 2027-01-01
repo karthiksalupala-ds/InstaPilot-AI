@@ -139,13 +139,13 @@ export default function AgentConfigPage() {
                         llm_provider: e.target.value as "gemini" | "groq",
                         llm_model:
                           e.target.value === "gemini"
-                            ? "gemini-2.5-flash"
+                            ? "gemini-3.5-flash-lite"
                             : "llama-3.3-70b-versatile",
                       })
                     }
                     className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm"
                   >
-                    <option value="gemini">Gemini (gemini-2.5-flash)</option>
+                    <option value="gemini">Gemini (gemini-3.5-flash-lite)</option>
                     <option value="groq">Groq (llama-3.3-70b-versatile)</option>
                   </select>
                 </div>
