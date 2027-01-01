@@ -90,7 +90,7 @@ export default function UsersPage() {
         </select>
         <button
           type="submit"
-          className="sm:col-span-4 w-fit rounded-full bg-rose-600 px-5 py-2 text-xs font-bold text-white hover:bg-rose-700"
+          className="sm:col-span-4 w-fit rounded-full bg-zinc-950 px-5 py-2 text-xs font-bold text-white hover:bg-zinc-800"
         >
           + Invite Member
         </button>

@@ -152,7 +152,7 @@ export default function OverviewPage() {
   if (!signedIn) {
     return (
       <div className="mx-auto mt-10 max-w-xl rounded-3xl border border-zinc-200 bg-white p-10 text-center space-y-4">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-600 text-white">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-950 text-white">
           <Sparkles className="h-6 w-6" />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Welcome to InstaPilot AI</h1>
@@ -255,7 +255,7 @@ export default function OverviewPage() {
                     <div className="flex items-center justify-between px-3 py-2 text-[11px] font-semibold">
                       <span className="truncate">@{activeAccount.ig_username}</span>
                       {isAuto && (
-                        <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[9px] font-bold text-white">
+                        <span className="rounded-full bg-zinc-950 px-2 py-0.5 text-[9px] font-bold text-white">
                           Automated ✓
                         </span>
                       )}
@@ -294,7 +294,7 @@ export default function OverviewPage() {
                       </p>
                       <Link
                         href={`/accounts/${activeAccount.id}?tab=comments&mediaId=${item.id}`}
-                        className="block w-full rounded-full bg-white py-2 text-center text-xs font-bold text-zinc-950 transition hover:bg-rose-600 hover:text-white"
+                        className="block w-full rounded-full bg-white py-2 text-center text-xs font-bold text-zinc-950 transition hover:bg-zinc-800 hover:text-white"
                       >
                         {isAuto ? "Edit Automation" : "Set up Automation"}
                       </Link>

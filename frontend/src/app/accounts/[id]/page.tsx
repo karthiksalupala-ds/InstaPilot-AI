@@ -563,7 +563,7 @@ export default function AccountHubPage() {
               type="button"
               onClick={() => updateAccountField({ is_agent_enabled: !account.is_agent_enabled })}
               className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                account.is_agent_enabled ? "bg-rose-600 text-white" : "bg-zinc-200 text-zinc-700"
+                account.is_agent_enabled ? "bg-zinc-950 text-white" : "bg-zinc-200 text-zinc-700"
               }`}
             >
               DM AI: {account.is_agent_enabled ? "ON" : "OFF"}
@@ -585,7 +585,7 @@ export default function AccountHubPage() {
                 type="button"
                 disabled={savingRule}
                 onClick={saveCommentAutomation}
-                className="inline-flex items-center gap-2 rounded-full bg-rose-600 px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-rose-700 disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-950 px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-zinc-800 disabled:opacity-50"
               >
                 <Play className="h-3.5 w-3.5 fill-zinc-950" />
                 {savingRule ? "Saving..." : editingRuleId ? "Update Automation" : "Start Automation"}
@@ -687,7 +687,7 @@ export default function AccountHubPage() {
                     <div className="my-3 space-y-3 min-h-[248px] px-1">
                       <div className="rounded-xl bg-zinc-900 p-2.5 text-[11px] text-zinc-300">
                         <span className="font-bold text-white">@follower</span>{" "}
-                        <span className="uppercase text-rose-400 font-semibold">
+                        <span className="uppercase text-rose-300 font-semibold">
                           {keywords[0] || "LINK"}
                         </span>{" "}
                         please!
@@ -706,7 +706,7 @@ export default function AccountHubPage() {
                   {previewStep === "dm" && (
                     <div className="my-3 space-y-2.5 min-h-[248px] px-1">
                       <div className="flex justify-end">
-                        <span className="rounded-2xl bg-rose-600 px-3 py-1.5 text-xs font-medium uppercase">
+                        <span className="rounded-2xl bg-zinc-950 px-3 py-1.5 text-xs font-medium uppercase">
                           {keywords[0] || "LINK"}
                         </span>
                       </div>
@@ -721,7 +721,7 @@ export default function AccountHubPage() {
                       <div className="rounded-2xl bg-zinc-800 px-3 py-2 text-xs text-zinc-100 space-y-2">
                         <div>{replyText || "Set up a message..."}</div>
                         {linkUrl.trim() && (
-                          <div className="rounded-xl bg-zinc-900 py-1.5 text-center text-xs font-bold text-rose-400 border border-zinc-700">
+                          <div className="rounded-xl bg-zinc-900 py-1.5 text-center text-xs font-bold text-rose-300 border border-zinc-700">
                             {buttonTitle || "Open Link"} →
                           </div>
                         )}
@@ -784,7 +784,7 @@ export default function AccountHubPage() {
                     }}
                     className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
                       allMediaMode
-                        ? "bg-rose-600 text-white"
+                        ? "bg-zinc-950 text-white"
                         : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
                     }`}
                   >
@@ -837,7 +837,7 @@ export default function AccountHubPage() {
                           onKeyDown={(e) => e.key === "Enter" && toggleMediaSelection(item.id)}
                           className={`group relative aspect-[9/14] cursor-pointer overflow-hidden rounded-xl bg-zinc-950 text-left transition-all ${
                             active
-                              ? "ring-3 ring-rose-500"
+                              ? "ring-3 ring-zinc-950"
                               : "border border-zinc-200 hover:border-zinc-400"
                           }`}
                         >
@@ -857,7 +857,7 @@ export default function AccountHubPage() {
                               <span
                                 className={`absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
                                   existingRule.is_enabled
-                                    ? "bg-rose-600 text-white"
+                                    ? "bg-zinc-950 text-white"
                                     : "bg-zinc-800/85 text-zinc-300"
                                 }`}
                               >
@@ -869,7 +869,7 @@ export default function AccountHubPage() {
                                   e.stopPropagation();
                                   void removeMediaAutomation(item.id, existingRule);
                                 }}
-                                className="absolute right-1.5 top-1.5 rounded-full bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold text-white hover:bg-rose-600"
+                                className="absolute right-1.5 top-1.5 rounded-full bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold text-white hover:bg-zinc-800"
                               >
                                 ×
                               </button>
@@ -999,7 +999,7 @@ export default function AccountHubPage() {
                     type="button"
                     onClick={() => toggleRuleEnabled(r)}
                     className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      r.is_enabled ? "bg-rose-600 text-white" : "bg-zinc-200 text-zinc-600"
+                      r.is_enabled ? "bg-zinc-950 text-white" : "bg-zinc-200 text-zinc-600"
                     }`}
                   >
                     {r.is_enabled ? "ON" : "OFF"}
@@ -1044,7 +1044,7 @@ export default function AccountHubPage() {
                       type="button"
                       onClick={() => updateAccountField({ is_agent_enabled: !account.is_agent_enabled })}
                       className={`rounded-full px-4 py-1.5 text-xs font-bold ${
-                        account.is_agent_enabled ? "bg-rose-600 text-white" : "bg-zinc-200 text-zinc-700"
+                        account.is_agent_enabled ? "bg-zinc-950 text-white" : "bg-zinc-200 text-zinc-700"
                       }`}
                     >
                       {account.is_agent_enabled ? "Agent ON" : "Agent OFF"}
@@ -1088,7 +1088,7 @@ export default function AccountHubPage() {
                           onClick={() => applyPersonaTone(rolePreset, t.id)}
                           className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                             tonePreset === t.id
-                              ? "bg-rose-600 text-white"
+                              ? "bg-zinc-950 text-white"
                               : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
                           }`}
                         >
@@ -1227,7 +1227,7 @@ export default function AccountHubPage() {
                         setSavingAgent(false);
                       }
                     }}
-                    className="rounded-full bg-rose-600 px-4 py-1.5 text-xs font-bold text-white hover:brightness-95"
+                    className="rounded-full bg-zinc-950 px-4 py-1.5 text-xs font-bold text-white hover:brightness-95"
                   >
                     Learn Style from Replies
                   </button>
@@ -1247,7 +1247,7 @@ export default function AccountHubPage() {
                 <button
                   type="button"
                   onClick={runSandboxTest}
-                  className="rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white"
+                  className="rounded-full bg-zinc-950 px-4 py-2 text-xs font-bold text-white"
                 >
                   Test Reply
                 </button>
@@ -1329,7 +1329,7 @@ export default function AccountHubPage() {
                           type="button"
                           onClick={() => toggleRuleEnabled(r)}
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            r.is_enabled ? "bg-rose-600 text-white" : "bg-zinc-200 text-zinc-600"
+                            r.is_enabled ? "bg-zinc-950 text-white" : "bg-zinc-200 text-zinc-600"
                           }`}
                         >
                           {r.is_enabled ? "ON" : "OFF"}
@@ -1401,7 +1401,7 @@ export default function AccountHubPage() {
               </div>
               <button
                 type="submit"
-                className="w-full rounded-full bg-rose-600 py-2 text-xs font-bold text-white hover:bg-rose-700"
+                className="w-full rounded-full bg-zinc-950 py-2 text-xs font-bold text-white hover:bg-zinc-800"
               >
                 + Add DM Keyword Rule
               </button>
@@ -1422,7 +1422,7 @@ export default function AccountHubPage() {
                       type="button"
                       onClick={() => toggleRuleEnabled(r)}
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        r.is_enabled ? "bg-rose-600 text-white" : "bg-zinc-200 text-zinc-600"
+                        r.is_enabled ? "bg-zinc-950 text-white" : "bg-zinc-200 text-zinc-600"
                       }`}
                     >
                       {r.is_enabled ? "ON" : "OFF"}
@@ -1507,7 +1507,7 @@ export default function AccountHubPage() {
                           type="button"
                           onClick={() => toggleRuleEnabled(r)}
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            r.is_enabled ? "bg-rose-600 text-white" : "bg-zinc-200 text-zinc-600"
+                            r.is_enabled ? "bg-zinc-950 text-white" : "bg-zinc-200 text-zinc-600"
                           }`}
                         >
                           {r.is_enabled ? "ON" : "OFF"}
@@ -1587,7 +1587,7 @@ export default function AccountHubPage() {
               type="button"
               disabled={savingKb}
               onClick={() => void addKbDocument()}
-              className="w-full rounded-full bg-rose-600 py-2.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+              className="w-full rounded-full bg-zinc-950 py-2.5 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-50"
             >
               {savingKb ? "Adding..." : "+ Add to AI"}
             </button>

@@ -83,7 +83,7 @@ export default function AccountsPage() {
         <button
           type="button"
           onClick={handleConnect}
-          className="rounded-full bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-rose-700"
+          className="rounded-full bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-zinc-800"
         >
           + Connect Instagram Account
         </button>
@@ -139,7 +139,7 @@ export default function AccountsPage() {
                   onClick={() => toggleAgent(acc)}
                   className={`rounded-full px-3.5 py-2 text-xs font-semibold transition ${
                     acc.is_agent_enabled
-                      ? "bg-rose-600 text-white hover:bg-rose-700"
+                      ? "bg-zinc-950 text-white hover:bg-zinc-800"
                       : "border border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
                   }`}
                 >

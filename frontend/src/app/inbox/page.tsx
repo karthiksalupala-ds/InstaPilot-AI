@@ -376,7 +376,7 @@ export default function InboxPage() {
         <button
           type="submit"
           disabled={simLoading || !simAccountId}
-          className="rounded-full bg-rose-600 px-5 py-2 text-xs font-bold text-white transition hover:bg-rose-700 disabled:opacity-50"
+          className="rounded-full bg-zinc-950 px-5 py-2 text-xs font-bold text-white transition hover:bg-zinc-800 disabled:opacity-50"
         >
           {simLoading ? "Agent running..." : "Simulate Customer DM"}
         </button>
@@ -510,7 +510,7 @@ export default function InboxPage() {
                   onClick={togglePause}
                   className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
                     active.is_ai_paused
-                      ? "bg-rose-600 text-white"
+                      ? "bg-zinc-950 text-white"
                       : "border border-zinc-200 text-zinc-700 hover:bg-zinc-50"
                   }`}
                 >
@@ -528,7 +528,7 @@ export default function InboxPage() {
                       <div
                         className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed shadow-2xs ${
                           isPending
-                            ? "border border-rose-400 bg-rose-50 text-rose-950"
+                            ? "border border-zinc-300 bg-zinc-100 text-zinc-950"
                             : isCustomer
                               ? "bg-[#efefef] text-zinc-900 rounded-bl-sm"
                               : isAi
@@ -551,7 +551,7 @@ export default function InboxPage() {
                           <button
                             type="button"
                             onClick={() => approveDraft(m.id)}
-                            className="mt-2 rounded-full bg-rose-600 px-3.5 py-1 text-xs font-bold text-white hover:bg-rose-700"
+                            className="mt-2 rounded-full bg-zinc-950 px-3.5 py-1 text-xs font-bold text-white hover:bg-zinc-800"
                           >
                             Approve &amp; Send
                           </button>
@@ -650,7 +650,7 @@ export default function InboxPage() {
               <button
                 type="button"
                 onClick={handleSaveLead}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:brightness-95"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-zinc-950 px-4 py-2 text-xs font-bold text-white hover:brightness-95"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 Save Contact to CRM
