@@ -4,66 +4,16 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowRight,
-  Bot,
   Check,
   ChevronDown,
+  FileText,
   Film,
-  Heart,
+  Link2,
   MessageCircle,
-  Send,
   ShieldCheck,
   Sparkles,
   UserCheck,
-  X,
 } from "lucide-react";
-
-type PhoneTab = "comment" | "ai_dm" | "reels";
-type PersonaKey = "creators" | "brands" | "agencies";
-
-const PERSONA_DATA: Record<
-  PersonaKey,
-  {
-    headline: string;
-    desc: string;
-    bullets: string[];
-    metric: string;
-    metricLabel: string;
-  }
-> = {
-  creators: {
-    headline: "Drop links, presets & guides automatically—without paying a viral tax.",
-    desc: "When your Reel hits 100K views, ManyChat charges more for every new commenter. InstaPilot sends instant DMs with anti-spam reply rotation at flat economics.",
-    bullets: [
-      "AI watches your uploaded MP4 and writes viral hooks & captions",
-      "1-click Cover Frame picker + 9:16 pre-flight quality check",
-      "Auto-DM commenters with 5 rotating natural replies",
-    ],
-    metric: "90s",
-    metricLabel: "Setup to live funnel",
-  },
-  brands: {
-    headline: "Answer pricing, stock & booking DMs 24/7 in your exact brand voice.",
-    desc: "No 40-node flowcharts. Paste your website or PDF, let Pilot Copilot write your AGENT.md playbook, and watch AI convert DMs into CRM leads.",
-    bullets: [
-      "Grounded strictly in your Knowledge Base (zero hallucinated prices)",
-      "Auto-captures pricing & product inquiries into Contacts & CRM",
-      "Switch anytime between Auto, Approval Drafts, or 1-click AI Draft",
-    ],
-    metric: "<4s",
-    metricLabel: "Average DM reply speed",
-  },
-  agencies: {
-    headline: "Manage multiple client Instagram profiles from one unified studio.",
-    desc: "Switch client accounts in one click, isolate every brand's AGENT.md & Knowledge Base, and track daily follower growth & DM ROI.",
-    bullets: [
-      "Per-account AGENT.md Playbook, Knowledge Base & Automation rules",
-      "Unified Instagram Direct Inbox across all connected profiles",
-      "AI Audience Radar turns top DM questions into next Reel ideas",
-    ],
-    metric: "100%",
-    metricLabel: "Per-brand isolation",
-  },
-};
 
 const FAQS = [
   {
@@ -85,16 +35,12 @@ const FAQS = [
 ];
 
 export function BrandLandingPage() {
-  const [phoneTab, setPhoneTab] = useState<PhoneTab>("comment");
-  const [persona, setPersona] = useState<PersonaKey>("creators");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-
-  const activePersona = PERSONA_DATA[persona];
 
   return (
     <div className="min-h-screen bg-white text-zinc-950 selection:bg-rose-500 selection:text-white">
-      {/* 1. Crisp Sticky Navbar */}
-      <header className="sticky top-0 z-40 border-b border-zinc-200/80 bg-white/85 backdrop-blur-md">
+      {/* 1. Clean Top Navigation */}
+      <header className="sticky top-0 z-40 border-b border-zinc-200/80 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -103,14 +49,14 @@ export function BrandLandingPage() {
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-xs font-semibold text-zinc-500">
-            <a href="#features" className="hover:text-zinc-950 transition">
+            <a href="#triggers" className="hover:text-zinc-950 transition">
+              Auto-Replies
+            </a>
+            <a href="#upgraded" className="hover:text-zinc-950 transition">
               Features
             </a>
-            <a href="#use-cases" className="hover:text-zinc-950 transition">
-              Use Cases
-            </a>
-            <a href="#compare" className="hover:text-zinc-950 transition">
-              Why InstaPilot
+            <a href="#how-it-works" className="hover:text-zinc-950 transition">
+              How It Works
             </a>
             <a href="#faq" className="hover:text-zinc-950 transition">
               FAQ
@@ -128,33 +74,27 @@ export function BrandLandingPage() {
               href="/login"
               className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-4 py-2 text-xs font-bold text-white hover:bg-zinc-800 transition"
             >
-              Start Free
-              <ArrowRight className="h-3.5 w-3.5" />
+              Get started
             </Link>
           </div>
         </div>
       </header>
 
-      {/* 2. Above-the-Fold 2-Column Hero with Realistic Instagram iPhone Mockup */}
-      <section className="relative overflow-hidden border-b border-zinc-200 bg-gradient-to-b from-rose-50/50 via-white to-white">
-        <div className="mx-auto grid max-w-6xl gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:items-center lg:py-20">
+      {/* 2. Meta-Inspired Editorial Hero with Studio Photo + Floating IG DM Bubbles */}
+      <section className="mx-auto max-w-6xl px-4 pt-12 pb-16 sm:px-6 lg:py-20">
+        <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
           {/* Left Copy */}
-          <div className="lg:col-span-6 space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-zinc-700 shadow-2xs">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Official Meta Graph API • Zero Viral Tax
-            </div>
+          <div className="lg:col-span-5 space-y-6">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.jpg" alt="InstaPilot" className="h-10 w-10 rounded-xl object-cover shadow-xs" />
 
-            <h1 className="text-4xl font-extrabold tracking-tight text-zinc-950 sm:text-5xl lg:text-[54px] leading-[1.06]">
-              Turn every Reel &amp; DM into{" "}
-              <span className="bg-gradient-to-r from-[#E1306C] to-[#F77737] bg-clip-text text-transparent">
-                autopilot growth.
-              </span>
+            <h1 className="text-4xl font-extrabold tracking-tight text-zinc-950 sm:text-5xl leading-[1.06]">
+              Introducing an AI Agent for your Instagram messages
             </h1>
 
-            <p className="max-w-xl text-base text-zinc-600 leading-relaxed">
-              Publish Reels with AI hooks &amp; Viral Score, reply to keyword comments with anti-spam
-              rotation, and answer DMs 24/7 using your <code className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs font-semibold text-zinc-900">AGENT.md</code> playbook.
+            <p className="text-base text-zinc-600 leading-relaxed">
+              InstaPilot AI replies 24/7 with personalized support in your voice, turns Reel comments into
+              instant DMs, and publishes Reels with AI hooks—right where your followers already reach you.
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -162,359 +102,364 @@ export function BrandLandingPage() {
                 href="/login"
                 className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#E1306C] to-[#F77737] px-6 py-3 text-sm font-bold text-white shadow-md shadow-rose-500/20 hover:brightness-105 transition"
               >
-                Connect Instagram Free
+                Get started free
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <a
-                href="#features"
-                className="inline-flex items-center gap-2 rounded-full border border-zinc-300 bg-white px-6 py-3 text-sm font-semibold text-zinc-800 hover:bg-zinc-50 transition"
+                href="#upgraded"
+                className="inline-flex items-center gap-2 rounded-full border border-zinc-300 bg-white px-5 py-3 text-sm font-semibold text-zinc-800 hover:bg-zinc-50 transition"
               >
-                Explore Features
+                See how it works
               </a>
             </div>
 
-            <div className="flex flex-wrap items-center gap-5 pt-2 text-xs text-zinc-500">
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <ShieldCheck className="h-4 w-4 text-emerald-600" /> No password required
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <Check className="h-4 w-4 text-emerald-600" /> Free to start
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <Check className="h-4 w-4 text-emerald-600" /> Built-in CRM &amp; Analytics
-              </span>
+            <div className="text-xs text-zinc-500 flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              <span>Official Meta Graph API v21.0 • Zero per-contact viral fees</span>
             </div>
           </div>
 
-          {/* Right: Interactive Instagram iPhone Mockup */}
-          <div className="lg:col-span-6 flex flex-col items-center">
-            <div className="mb-3 inline-flex rounded-full border border-zinc-200 bg-white p-1 text-xs font-semibold shadow-xs">
-              {(
-                [
-                  ["comment", "Comment-to-DM"],
-                  ["ai_dm", "AI DM Chat"],
-                  ["reels", "Reels Studio"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setPhoneTab(key)}
-                  className={`rounded-full px-3.5 py-1 transition ${
-                    phoneTab === key ? "bg-zinc-950 text-white" : "text-zinc-600 hover:text-zinc-950"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+          {/* Right Studio Visual + Floating IG Bubbles */}
+          <div className="lg:col-span-7">
+            <div className="relative overflow-hidden rounded-3xl border border-zinc-200/80 shadow-xl">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/landing/hero-showcase.jpg"
+                alt="Creator studio products"
+                className="h-[380px] sm:h-[440px] w-full object-cover"
+              />
 
-            {/* Realistic iPhone Frame */}
-            <div className="w-full max-w-[330px] rounded-[36px] border-[6px] border-zinc-950 bg-white p-4 shadow-2xl space-y-3">
-              <div className="mx-auto h-1.5 w-16 rounded-full bg-zinc-200" />
-
-              {phoneTab === "comment" && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
-                    <div className="flex items-center gap-2">
-                      <div className="h-7 w-7 rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600 p-[2px]">
-                        <div className="h-full w-full rounded-full bg-white flex items-center justify-center text-[10px] font-bold">
-                          J
-                        </div>
-                      </div>
-                      <span className="text-xs font-bold text-zinc-950">@your_brand</span>
-                    </div>
-                    <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600">
-                      Keyword: LINK
-                    </span>
-                  </div>
-
-                  <div className="rounded-2xl bg-gradient-to-br from-zinc-900 to-zinc-800 p-3.5 text-white space-y-2">
-                    <div className="flex items-center justify-between text-[10px] text-zinc-300">
-                      <span>REEL • 14.2K views</span>
-                      <span className="flex items-center gap-1">
-                        <Heart className="h-3 w-3 text-rose-400 fill-rose-400" /> 1,240
-                      </span>
-                    </div>
-                    <div className="text-xs font-semibold">
-                      &ldquo;Comment LINK below &amp; I&apos;ll DM my full workflow!&rdquo;
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 text-xs">
-                    <div className="rounded-xl bg-zinc-100 px-3 py-2 text-zinc-800">
-                      <strong className="text-zinc-950">@alex_edits:</strong> LINK please! 🔥
-                    </div>
-                    <div className="ml-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] text-emerald-800">
-                      <strong>Auto-replied (Anti-Spam):</strong> Just DMed you! ✨
-                    </div>
-                    <div className="rounded-2xl bg-gradient-to-tr from-[#E1306C] to-[#F77737] p-3 text-white space-y-2">
-                      <div>Hey Alex! Here&apos;s the link you asked for 👇</div>
-                      <div className="rounded-lg bg-white/20 py-1.5 text-center font-bold text-[11px]">
-                        Open Preset Pack ↗
-                      </div>
-                    </div>
-                  </div>
+              {/* Floating Bubble 1 */}
+              <div className="absolute top-6 right-5 sm:right-8 flex items-center gap-2 max-w-[260px]">
+                <div className="rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-medium text-white shadow-lg">
+                  How much does the Creator Pack cost?
                 </div>
-              )}
-
-              {phoneTab === "ai_dm" && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
-                    <span className="text-xs font-bold text-zinc-950">@maya_studio</span>
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                      AGENT.md Active
-                    </span>
-                  </div>
-                  <div className="space-y-2.5 text-xs">
-                    <div className="max-w-[82%] rounded-2xl rounded-bl-sm bg-[#efefef] px-3 py-2 text-zinc-900">
-                      Hi! What&apos;s the price of your monthly Reel editing pack?
-                    </div>
-                    <div className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-gradient-to-tr from-[#E1306C] to-[#F77737] px-3 py-2 text-white">
-                      Hey Maya! Our Creator Pack is ₹999/mo (8 Reels + 48h delivery). Want me to send the booking link?
-                    </div>
-                    <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-zinc-800">✓ Lead Saved to CRM</span>
-                      <span className="text-zinc-500">Pricing Inquiry</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-[11px] text-zinc-400">
-                    <Sparkles className="h-3.5 w-3.5 text-rose-500" />
-                    <span className="flex-1">AI Draft ready or type manual reply...</span>
-                    <Send className="h-3 w-3 text-zinc-950" />
-                  </div>
+                <div className="h-7 w-7 shrink-0 rounded-full bg-white/90 border border-white flex items-center justify-center text-[10px] font-bold text-zinc-900 shadow">
+                  A
                 </div>
-              )}
+              </div>
 
-              {phoneTab === "reels" && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
-                    <span className="text-xs font-bold text-zinc-950">Reels Studio</span>
-                    <span className="rounded-full bg-zinc-950 px-2.5 py-0.5 text-[10px] font-bold text-white">
-                      Viral Score: 9/10
-                    </span>
-                  </div>
-                  <div className="rounded-2xl bg-zinc-950 p-3.5 text-white space-y-2">
-                    <div className="flex items-center justify-between text-[10px] text-zinc-400">
-                      <span>1080×1920 • 9:16 ✓</span>
-                      <span>Custom Cover ✓</span>
-                    </div>
-                    <div className="text-xs font-semibold leading-snug">
-                      &ldquo;Stop scrolling—here are the 3 AI presets behind my latest edits. Comment PRESET!&rdquo;
-                    </div>
-                    <div className="flex items-center gap-2 pt-1 text-[10px]">
-                      <span className="rounded-full bg-white/15 px-2 py-0.5">⚡ Auto-DM Bound</span>
-                      <span className="rounded-full bg-emerald-500/20 text-emerald-300 px-2 py-0.5">
-                        Peak: 6:00 PM IST
-                      </span>
-                    </div>
-                  </div>
-                  <div className="rounded-xl bg-zinc-100 px-3 py-2 text-[11px] text-zinc-700">
-                    <strong>AI Retention Tip:</strong> Bold hook in the first 2s boosts 3-second hold rate.
-                  </div>
+              {/* Floating Bubble 2 */}
+              <div className="hidden sm:flex absolute top-20 right-10 items-center gap-2">
+                <div className="rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-1.5 text-[11px] font-medium text-white shadow-lg">
+                  Do you have editing presets?
                 </div>
-              )}
+                <div className="h-6 w-6 shrink-0 rounded-full bg-white/90 border border-white flex items-center justify-center text-[10px] font-bold text-zinc-900 shadow">
+                  M
+                </div>
+              </div>
+
+              {/* Floating Product / Pack Card */}
+              <div className="absolute top-32 right-6 sm:right-12 w-40 rounded-2xl bg-white/95 backdrop-blur p-2.5 shadow-xl border border-white">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/landing/creator-desk.jpg"
+                  alt="Creator Pack"
+                  className="h-20 w-full rounded-xl object-cover"
+                />
+                <div className="mt-2 text-center">
+                  <div className="text-xs font-bold text-zinc-950">Creator Pack</div>
+                  <div className="text-[10px] text-zinc-500">Presets &amp; AI Guide</div>
+                </div>
+              </div>
+
+              {/* Floating Bubble 3 + AI Reply */}
+              <div className="absolute bottom-20 right-5 sm:right-10 flex items-center gap-2 max-w-[270px]">
+                <div className="rounded-2xl bg-gradient-to-r from-[#E1306C] to-[#F77737] px-3.5 py-2 text-xs font-medium text-white shadow-lg">
+                  Can you send me the link &amp; discount?
+                </div>
+                <div className="h-7 w-7 shrink-0 rounded-full bg-white/90 border border-white flex items-center justify-center text-[10px] font-bold text-zinc-900 shadow">
+                  R
+                </div>
+              </div>
+
+              <div className="absolute bottom-5 right-5 sm:right-10 flex items-center gap-2 max-w-[290px]">
+                <div className="h-7 w-7 shrink-0 rounded-full bg-zinc-950 text-white flex items-center justify-center text-[10px] font-bold shadow">
+                  AI
+                </div>
+                <div className="rounded-2xl bg-white px-3.5 py-2 text-xs font-medium text-zinc-900 shadow-lg border border-zinc-100">
+                  Yes! Here&apos;s our Creator Pack (₹999/mo) + instant booking link 👇
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. Visual 3-Column Feature Showcase (With Mini UI Mockups) */}
-      <section id="features" className="bg-[#F8F9FB] py-18 border-b border-zinc-200 scroll-mt-16">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-10">
-          <div className="max-w-2xl space-y-2">
-            <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-rose-600">
-              Built Different
-            </div>
-            <h2 className="text-3xl font-extrabold tracking-tight text-zinc-950">
-              Not just link drops. A complete Instagram AI studio.
+      {/* 3. CreatorFlow-Inspired 4-Card Visual Trigger Showcase */}
+      <section id="triggers" className="bg-[#F4F5F7] py-16 border-y border-zinc-200/80 scroll-mt-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-8">
+          <div className="grid gap-4 md:grid-cols-12 md:items-end">
+            <h2 className="md:col-span-6 text-3xl font-extrabold tracking-tight text-zinc-950">
+              Instagram auto-reply wherever people ask for your link
             </h2>
+            <p className="md:col-span-6 text-sm text-zinc-600 leading-relaxed">
+              Every touchpoint can trigger an automated DM—Posts, Reels, Story replies, or direct keywords.
+              Reply naturally in seconds without lifting a finger.
+            </p>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-3">
-            {/* Card 1: Reels Studio */}
-            <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs flex flex-col justify-between space-y-5">
-              <div className="space-y-2">
-                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
-                  <Film className="h-5 w-5" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                img: "/landing/creator-reel.jpg",
+                tag: "Reel Comment",
+                keyword: "LINK",
+                reply: "Here's your link! 👇",
+                title: "Reel comments that bring clicks",
+                desc: "Every comment on your Reel turns into a private DM with your link.",
+              },
+              {
+                img: "/landing/creator-desk.jpg",
+                tag: "Post Comment",
+                keyword: "PRICE",
+                reply: "Sent our pricing pack! ✨",
+                title: "Post comments that turn into buyers",
+                desc: "Your post goes viral, and every commenter gets your offer instantly.",
+              },
+              {
+                img: "/landing/hero-showcase.jpg",
+                tag: "Story Reply",
+                keyword: "STORY",
+                reply: "Thanks for replying! 🙌",
+                title: "Story replies & mentions",
+                desc: "Auto-DM anyone who replies to your Story or @mentions your account.",
+              },
+              {
+                img: "/landing/creator-reel.jpg",
+                tag: "DM Keyword",
+                keyword: "GUIDE",
+                reply: "Instant AI Answer ✓",
+                title: "DM keywords that answer 24/7",
+                desc: "Answer pricing, collab & booking questions straight from your Knowledge Base.",
+              },
+            ].map((card) => (
+              <div
+                key={card.title}
+                className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs flex flex-col justify-between space-y-4"
+              >
+                <div className="relative h-44 overflow-hidden rounded-xl bg-zinc-900">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={card.img} alt={card.title} className="h-full w-full object-cover opacity-90" />
+                  <div className="absolute top-2.5 left-2.5 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                    Keyword: {card.keyword}
+                  </div>
+                  <div className="absolute bottom-2.5 right-2.5 rounded-full bg-[#0095F6] px-3 py-1 text-[10px] font-bold text-white shadow">
+                    {card.reply}
+                  </div>
                 </div>
-                <h3 className="text-base font-bold text-zinc-950">Reels Studio + Cover Picker</h3>
-                <p className="text-xs text-zinc-600 leading-relaxed">
-                  AI watches your video, checks 9:16 quality, grabs any frame as your cover, and binds Auto-DM on publish.
+                <div className="space-y-1">
+                  <div className="text-[11px] font-semibold text-rose-600">{card.tag}</div>
+                  <h3 className="text-sm font-bold text-zinc-950">{card.title}</h3>
+                  <p className="text-xs text-zinc-500 leading-relaxed">{card.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Jotform-Inspired Vibrant Gradient Feature Cards */}
+      <section id="upgraded" className="py-18 scroll-mt-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-10">
+          <div className="text-center max-w-2xl mx-auto space-y-2">
+            <h2 className="text-3xl font-extrabold tracking-tight text-zinc-950 sm:text-4xl">
+              Your Instagram, <span className="text-rose-600">upgraded</span>
+            </h2>
+            <p className="text-sm text-zinc-600">
+              From replying to comments and answering DMs to publishing Reels with AI Viral Score—InstaPilot does the heavy lifting.
+            </p>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            {/* Gradient Card 1: Automate DMs */}
+            <div className="rounded-3xl bg-gradient-to-br from-[#F43F5E] via-[#EC4899] to-[#FB923C] p-6 sm:p-7 text-white space-y-5 shadow-lg">
+              <div className="space-y-1.5">
+                <h3 className="text-xl font-extrabold">Automate your DMs</h3>
+                <p className="text-xs text-white/90 leading-relaxed">
+                  Never miss a message again—AI learns from your AGENT.md playbook &amp; Knowledge Base to reply like you.
                 </p>
               </div>
-              <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3 space-y-2 text-[11px]">
-                <div className="flex items-center justify-between font-semibold">
-                  <span>1080×1920 • 9:16 ✓</span>
-                  <span className="rounded-full bg-zinc-950 px-2 py-0.5 text-[10px] text-white">Score 9/10</span>
+              <div className="rounded-2xl bg-white p-4 text-zinc-900 shadow-md space-y-2.5 text-xs">
+                <div className="rounded-xl bg-zinc-100 px-3 py-2 max-w-[85%]">
+                  Hey! Do you have slots open for Reel editing this week?
                 </div>
-                <div className="text-zinc-500">⚡ Auto-DM: LINK (42 sent)</div>
+                <div className="ml-auto rounded-xl bg-gradient-to-r from-[#E1306C] to-[#F77737] px-3 py-2 text-white max-w-[88%]">
+                  Yes! We have 2 slots open. Here&apos;s our Creator Pack &amp; booking link 👇
+                </div>
+                <div className="rounded-lg border border-zinc-200 bg-zinc-50 py-1.5 text-center font-bold text-zinc-900">
+                  Book Slot Now ↗
+                </div>
               </div>
             </div>
 
-            {/* Card 2: Anti-Spam Rotation */}
-            <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs flex flex-col justify-between space-y-5">
-              <div className="space-y-2">
-                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                  <ShieldCheck className="h-5 w-5" />
-                </div>
-                <h3 className="text-base font-bold text-zinc-950">Anti-Spam 5x Reply Rotation</h3>
-                <p className="text-xs text-zinc-600 leading-relaxed">
-                  Never repeat the exact same comment reply 500 times. Rotate 5 natural variations automatically.
+            {/* Gradient Card 2: Anti-Spam Comment Replies */}
+            <div className="rounded-3xl bg-gradient-to-br from-[#6366F1] via-[#8B5CF6] to-[#EC4899] p-6 sm:p-7 text-white space-y-5 shadow-lg">
+              <div className="space-y-1.5">
+                <h3 className="text-xl font-extrabold">Reply to comments (Anti-Spam)</h3>
+                <p className="text-xs text-white/90 leading-relaxed">
+                  Auto-rotate 5 natural public comment replies + send an instant private DM so viral Reels stay safe.
                 </p>
               </div>
-              <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3 space-y-1.5 text-[11px] text-zinc-700">
-                <div className="rounded-lg bg-white px-2.5 py-1 border border-zinc-200">“Sent to your DM! 👇”</div>
-                <div className="rounded-lg bg-white px-2.5 py-1 border border-zinc-200">“Just DMed you the details! ✨”</div>
-                <div className="rounded-lg bg-white px-2.5 py-1 border border-zinc-200">“Check your inbox! 🙌”</div>
-              </div>
-            </div>
-
-            {/* Card 3: AGENT.md + CRM */}
-            <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xs flex flex-col justify-between space-y-5">
-              <div className="space-y-2">
-                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-100 text-zinc-950">
-                  <Bot className="h-5 w-5" />
-                </div>
-                <h3 className="text-base font-bold text-zinc-950">AGENT.md Brain + Auto-CRM</h3>
-                <p className="text-xs text-zinc-600 leading-relaxed">
-                  Pilot Copilot interviews you, reads your PDFs/links, replies in IG Direct, and saves warm leads automatically.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3 space-y-2 text-[11px]">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-zinc-950">@maya_studio</span>
+              <div className="rounded-2xl bg-white p-4 text-zinc-900 shadow-md space-y-2 text-xs">
+                <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
+                  <span className="font-bold">@rahul.creates</span>
                   <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                    New Lead
+                    5x Anti-Spam Active
                   </span>
                 </div>
-                <div className="text-zinc-500">Pricing Question • Open Chat →</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Persona Switcher + Before / After */}
-      <section id="use-cases" className="py-18 border-b border-zinc-200 scroll-mt-16">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-14">
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-rose-600">
-                  Who It&apos;s For
+                <div className="rounded-lg bg-zinc-100 px-3 py-1.5">Commented: “LINK please!”</div>
+                <div className="rounded-lg bg-violet-50 border border-violet-200 px-3 py-1.5 text-violet-900 font-medium">
+                  Replied: “Just DMed you the details! ✨”
                 </div>
-                <h2 className="mt-1 text-3xl font-extrabold tracking-tight text-zinc-950">
-                  Built for creators, brands &amp; agencies.
-                </h2>
-              </div>
-              <div className="inline-flex rounded-full border border-zinc-200 bg-zinc-50 p-1 text-xs font-semibold">
-                {(
-                  [
-                    ["creators", "Creators"],
-                    ["brands", "Brands"],
-                    ["agencies", "Agencies"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setPersona(key)}
-                    className={`rounded-full px-4 py-1.5 transition ${
-                      persona === key ? "bg-zinc-950 text-white" : "text-zinc-600 hover:text-zinc-950"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
               </div>
             </div>
 
-            <div className="grid gap-6 rounded-3xl border border-zinc-200 bg-[#F8F9FB] p-6 sm:p-8 lg:grid-cols-12 items-center">
-              <div className="lg:col-span-8 space-y-3">
-                <h3 className="text-xl font-bold text-zinc-950">{activePersona.headline}</h3>
-                <p className="text-sm text-zinc-600 leading-relaxed">{activePersona.desc}</p>
-                <ul className="space-y-2 pt-1">
-                  {activePersona.bullets.map((b) => (
-                    <li key={b} className="flex items-center gap-2.5 text-sm font-medium text-zinc-800">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                        <Check className="h-3.5 w-3.5" />
+            {/* Gradient Card 3: Reels Studio */}
+            <div className="rounded-3xl bg-gradient-to-br from-[#10B981] via-[#059669] to-[#0D9488] p-6 sm:p-7 text-white space-y-5 shadow-lg">
+              <div className="space-y-1.5">
+                <h3 className="text-xl font-extrabold">Reels Studio + Cover Picker</h3>
+                <p className="text-xs text-white/90 leading-relaxed">
+                  AI watches your video, checks 9:16 quality, grabs any frame as Cover, and binds Auto-DM in one step.
+                </p>
+              </div>
+              <div className="rounded-2xl bg-white p-4 text-zinc-900 shadow-md space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 font-bold">
+                    <Film className="h-4 w-4 text-emerald-600" /> 1080×1920 • 9:16 ✓
+                  </span>
+                  <span className="rounded-full bg-zinc-950 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                    Viral Score: 9/10
+                  </span>
+                </div>
+                <div className="rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-[11px] text-zinc-600">
+                  ⚡ Auto-DM bound on publish • Peak schedule: 6:00 PM IST
+                </div>
+              </div>
+            </div>
+
+            {/* Gradient Card 4: Knowledge Base & AGENT.md */}
+            <div className="rounded-3xl bg-gradient-to-br from-[#0EA5E9] via-[#2563EB] to-[#4F46E5] p-6 sm:p-7 text-white space-y-5 shadow-lg">
+              <div className="space-y-1.5">
+                <h3 className="text-xl font-extrabold">Train with links, PDFs &amp; AGENT.md</h3>
+                <p className="text-xs text-white/90 leading-relaxed">
+                  Drop your Linktree, website, or PDF pricing sheet—Pilot Copilot writes your AI playbook automatically.
+                </p>
+              </div>
+              <div className="rounded-2xl bg-white p-4 text-zinc-900 shadow-md space-y-2 text-xs">
+                <div className="flex items-center justify-between rounded-lg bg-zinc-50 px-3 py-1.5 border border-zinc-200">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <Link2 className="h-3.5 w-3.5 text-blue-600" /> Pricing &amp; Collab Link
+                  </span>
+                  <span className="text-emerald-600 font-bold">Ready ✓</span>
+                </div>
+                <div className="flex items-center justify-between rounded-lg bg-zinc-50 px-3 py-1.5 border border-zinc-200">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <FileText className="h-3.5 w-3.5 text-blue-600" /> Services_Catalog.pdf
+                  </span>
+                  <span className="text-emerald-600 font-bold">Ready ✓</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Full-Width Gradient Card 5: Auto-CRM & Leads */}
+            <div className="md:col-span-2 rounded-3xl bg-gradient-to-r from-[#F59E0B] via-[#F97316] to-[#E1306C] p-6 sm:p-8 text-white shadow-lg">
+              <div className="grid gap-6 md:grid-cols-12 items-center">
+                <div className="md:col-span-5 space-y-2">
+                  <h3 className="text-2xl font-extrabold">Generate &amp; capture leads automatically</h3>
+                  <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
+                    Every high-intent DM (pricing, booking, or contact info) is auto-saved into Contacts &amp; CRM with 1-click chat jump &amp; CSV export.
+                  </p>
+                </div>
+                <div className="md:col-span-7 rounded-2xl bg-white p-4 text-zinc-900 shadow-md grid gap-3 sm:grid-cols-2 text-xs">
+                  <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold">@maya_studio</span>
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                        New Lead
                       </span>
-                      {b}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="lg:col-span-4 rounded-2xl bg-zinc-950 p-6 text-white text-center space-y-2">
-                <div className="text-4xl font-extrabold bg-gradient-to-r from-[#E1306C] to-[#F77737] bg-clip-text text-transparent">
-                  {activePersona.metric}
+                    </div>
+                    <div className="text-zinc-500">Pricing Question • Auto-captured</div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold">@arjun.fitness</span>
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                        Qualified
+                      </span>
+                    </div>
+                    <div className="text-zinc-500">Booking Request • Open Chat →</div>
+                  </div>
                 </div>
-                <div className="text-xs text-zinc-400">{activePersona.metricLabel}</div>
-                <Link
-                  href="/login"
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-zinc-100"
-                >
-                  Start Free <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
               </div>
-            </div>
-          </div>
-
-          {/* Before / After */}
-          <div id="compare" className="grid gap-6 md:grid-cols-2 scroll-mt-20">
-            <div className="rounded-3xl border border-zinc-200 bg-white p-7 space-y-4">
-              <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                Before InstaPilot AI
-              </div>
-              <h3 className="text-xl font-bold text-zinc-950">Manual grinding &amp; viral bill spikes</h3>
-              <ul className="space-y-3 text-sm text-zinc-600">
-                {[
-                  "Copy-pasting DM links by hand when a Reel takes off",
-                  "Paying ManyChat more every time a viral Reel gets comments",
-                  "Building 30-box flowcharts that still fail real questions",
-                  "Publishing Reels with no cover picker or Auto-DM binding",
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2.5">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600">
-                      <X className="h-3.5 w-3.5" />
-                    </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="rounded-3xl border border-zinc-900 bg-zinc-950 p-7 text-white space-y-4">
-              <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-rose-400">
-                With InstaPilot AI
-              </div>
-              <h3 className="text-xl font-bold text-white">One AI-native Instagram studio</h3>
-              <ul className="space-y-3 text-sm text-zinc-300">
-                {[
-                  "AI answers DMs 24/7 from your Knowledge Base & AGENT.md",
-                  "Anti-spam 5x reply rotation protects viral Reel reach",
-                  "Reels Studio watches your video, grabs cover & binds Auto-DM",
-                  "High-intent DMs auto-save into CRM with 1-click Inbox jump",
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2.5">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
-                      <Check className="h-3.5 w-3.5" />
-                    </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 5. FAQ + Meta Compliance Strip */}
-      <section id="faq" className="bg-[#F8F9FB] py-18 scroll-mt-16">
+      {/* 5. How InstaPilot Works in 3 Easy Steps */}
+      <section id="how-it-works" className="bg-[#F4F5F7] py-16 border-y border-zinc-200/80 scroll-mt-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-10">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-3xl font-extrabold tracking-tight text-zinc-950">
+                Go live with Instagram automation in 3 steps
+              </h2>
+              <p className="text-sm text-zinc-600 mt-1">No flowcharts. Takes under 2 minutes.</p>
+            </div>
+            <Link
+              href="/login"
+              className="rounded-full bg-gradient-to-r from-[#E1306C] to-[#F77737] px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:brightness-105"
+            >
+              Get started free
+            </Link>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-3">
+            {[
+              {
+                num: "1",
+                title: "Connect your Instagram",
+                desc: "One tap with Meta's official OAuth 2.0. Zero passwords shared—disconnect anytime.",
+                badge: "@your_brand • Connected ✓",
+              },
+              {
+                num: "2",
+                title: "Train AI or pick a Reel",
+                desc: "Drop a link/PDF for Pilot Copilot, or upload a Reel & let AI write hooks and bind Auto-DM.",
+                badge: "AGENT.md + Viral Score Ready",
+              },
+              {
+                num: "3",
+                title: "Watch DMs & Leads grow",
+                desc: "Replies go out 24/7 in your voice while Analytics tracks follower growth & top Reel ROI.",
+                badge: "42 Auto-DMs • 12 CRM Leads",
+              },
+            ].map((step) => (
+              <div key={step.num} className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-950 text-xs font-bold text-white">
+                    {step.num}
+                  </span>
+                  <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-[10px] font-semibold text-zinc-700">
+                    {step.badge}
+                  </span>
+                </div>
+                <h3 className="text-base font-bold text-zinc-950">{step.title}</h3>
+                <p className="text-xs text-zinc-600 leading-relaxed">{step.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 6. FAQ + Meta Compliance Strip */}
+      <section id="faq" className="py-16 scroll-mt-16">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 space-y-10">
           <div className="text-center space-y-2">
-            <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-rose-600">FAQ</div>
-            <h2 className="text-3xl font-extrabold tracking-tight text-zinc-950">Common questions</h2>
+            <h2 className="text-3xl font-extrabold tracking-tight text-zinc-950">
+              Your Instagram automation questions, answered
+            </h2>
           </div>
 
           <div className="space-y-3">
@@ -538,7 +483,7 @@ export function BrandLandingPage() {
             })}
           </div>
 
-          <div className="rounded-2xl border border-zinc-200 bg-white p-5 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-600">
+          <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-600">
             <div className="flex items-center gap-2">
               <UserCheck className="h-4 w-4 text-emerald-600" />
               <span>
@@ -560,21 +505,21 @@ export function BrandLandingPage() {
         </div>
       </section>
 
-      {/* 6. Final CTA + Clean Footer */}
+      {/* 7. Final CTA + Clean Footer */}
       <footer className="bg-zinc-950 text-white py-16">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-12">
-          <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl border border-white/10 bg-white/5 p-8 sm:p-10">
+          <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-gradient-to-r from-[#E1306C] to-[#F77737] p-8 sm:p-10 text-white">
             <div className="space-y-2 max-w-xl">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/90">
+                <Sparkles className="h-3.5 w-3.5" /> Start in 2 minutes
+              </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                Ready to put your Instagram on Autopilot?
+                Turn your next Reel into clicks, leads &amp; sales.
               </h2>
-              <p className="text-sm text-zinc-400">
-                Connect your Instagram Professional account in under 2 minutes.
-              </p>
             </div>
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#E1306C] to-[#F77737] px-7 py-3 text-sm font-bold text-white shadow-lg hover:brightness-110 transition"
+              className="inline-flex items-center gap-2 rounded-full bg-zinc-950 px-7 py-3 text-sm font-bold text-white shadow-lg hover:bg-zinc-800 transition"
             >
               Get Started Free
               <ArrowRight className="h-4 w-4" />
