@@ -132,23 +132,28 @@ async def run_agent_graph(
 
     def _extract_message_text(content: Any) -> str:
         if isinstance(content, str):
-            return content
+            return content.strip()
         if isinstance(content, list):
             parts: list[str] = []
             for block in content:
                 if isinstance(block, dict):
                     txt = block.get("text")
-                    if isinstance(txt, str) and txt:
-                        parts.append(txt)
-                elif isinstance(block, str) and block:
-                    parts.append(block)
-            if parts:
-                return "\n".join(parts)
-        return str(content)
+                    if isinstance(txt, str) and txt.strip():
+                        parts.append(txt.strip())
+                elif isinstance(block, str) and block.strip():
+                    parts.append(block.strip())
+            return "\n".join(parts)
+        return str(content).strip() if content is not None else ""
 
     async def reason_node(state: AgentRunState) -> dict[str, Any]:
         ai_msg = await llm_with_tools.ainvoke(state["messages"])
         text = _extract_message_text(ai_msg.content)
+        if not text and not ai_msg.tool_calls:
+            # Some models (e.g. Gemini 3.5) may return empty content=[] with bound tools; retry plain LLM
+            plain_msg = await llm.ainvoke(state["messages"])
+            text = _extract_message_text(plain_msg.content)
+            if text:
+                ai_msg = plain_msg
         return {
             "messages": [*state["messages"], ai_msg],
             "draft_response": text,
@@ -200,7 +205,8 @@ async def run_agent_graph(
         if is_sandbox:
             return {"final_action": "sandbox_preview"}
         if effective_mode == "auto":
-            if "send_instagram_reply" in tool_map:
+            already_sent = any(tc["name"] == "send_instagram_reply" for tc in state["tools_called"])
+            if not already_sent and state["draft_response"].strip() and "send_instagram_reply" in tool_map:
                 res = await tool_map["send_instagram_reply"].ainvoke({"text": state["draft_response"]})
                 if str(res).startswith("BLOCKED"):
                     return {"final_action": "failed"}
