@@ -356,19 +356,31 @@ export default function AccountHubPage() {
     await refreshAll();
   }
 
-  async function addKbDocument(e: React.FormEvent) {
-    e.preventDefault();
+  async function addKbDocument(e?: React.FormEvent) {
+    if (e) e.preventDefault();
     const auth = getStoredAuth();
-    if (!auth || !accountId || !kbTitle.trim() || !kbContent.trim()) return;
-    await apiFetch(`/accounts/${accountId}/knowledge/documents`, {
-      ...auth,
-      method: "POST",
-      body: JSON.stringify({ source_type: kbType, title: kbTitle, raw_content: kbContent }),
-    });
-    setKbTitle("");
-    setKbContent("");
-    setStatusMsg("Knowledge document added!");
-    await refreshAll();
+    if (!auth || !accountId) {
+      setStatusMsg("Please sign in first.");
+      return;
+    }
+    if (!kbTitle.trim() || !kbContent.trim()) {
+      setStatusMsg("Please enter both a Title and Content for the Knowledge Base document.");
+      return;
+    }
+    setStatusMsg(null);
+    try {
+      await apiFetch(`/accounts/${accountId}/knowledge/documents`, {
+        ...auth,
+        method: "POST",
+        body: JSON.stringify({ source_type: kbType, title: kbTitle.trim(), raw_content: kbContent.trim() }),
+      });
+      setKbTitle("");
+      setKbContent("");
+      setStatusMsg("Knowledge document added!");
+      await refreshAll();
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : "Failed to add knowledge document");
+    }
   }
 
   async function deleteKbDoc(docId: string) {
@@ -965,7 +977,11 @@ export default function AccountHubPage() {
               placeholder="Paste your prices, turnaround time, links, and FAQs..."
               className="w-full rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs"
             />
-            <button type="submit" className="w-full rounded-full bg-[#c8ff00] py-2 text-xs font-bold text-zinc-950">
+            <button
+              type="button"
+              onClick={() => void addKbDocument()}
+              className="w-full rounded-full bg-[#c8ff00] py-2 text-xs font-bold text-zinc-950 hover:bg-[#b8f000]"
+            >
               Save to Knowledge Base
             </button>
           </form>
