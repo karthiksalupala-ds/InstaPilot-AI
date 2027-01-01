@@ -1,3 +1,4 @@
+import base64
 import json
 import re
 import uuid
@@ -59,8 +60,9 @@ class ReelCreateRequest(BaseModel):
 
 class ReelAiComposeRequest(BaseModel):
     instagram_account_id: uuid.UUID
-    topic: str = Field(min_length=2, max_length=500)
-    auto_dm_keyword: str | None = Field(default="LINK", max_length=40)
+    topic: str = Field(default="", max_length=500)
+    filename: str | None = Field(default=None, max_length=120)
+    auto_dm_keyword: str | None = Field(default=None, max_length=40)
 
 
 class ReelResponse(BaseModel):
@@ -266,24 +268,37 @@ async def ai_compose_reel(
         target_ist = target_ist + timedelta(days=1)
     best_utc_iso = (target_ist - timedelta(hours=5, minutes=30)).replace(tzinfo=UTC).isoformat()
 
-    kw = (payload.auto_dm_keyword or "LINK").strip()
+    kw = (payload.auto_dm_keyword or "").strip()
+    cta_instruction = (
+        f'ending with a short natural CTA telling viewers to comment "{kw}" to get the link in DM'
+        if kw
+        else "with no forced comment-keyword CTA"
+    )
     llm = get_chat_model(agent.llm_provider, agent.llm_model, temperature=0.6)
-    prompt = (
+    prompt_text = (
         f"Account: @{account.ig_username}\n"
-        f"Playbook:\n{agent.system_instructions[:1200]}\n\n"
-        f"Reel Topic: {payload.topic}\n"
-        f"Comment-to-DM Trigger Keyword: {kw}\n\n"
+        f"Playbook:\n{agent.system_instructions[:1000]}\n\n"
+        f"User note/topic (if any): {payload.topic or 'Analyze the attached video directly.'}\n\n"
         "Return strict JSON with keys:\n"
-        '- "hooks": array of 3 punchy 1-line opening hooks for the first 3 seconds\n'
-        '- "caption": engaging Instagram Reel caption ending with a clear CTA telling viewers to comment '
-        f'"{kw}" to get the link/details in DM\n'
+        '- "hooks": array of 3 punchy 1-line opening hooks based on what is actually in the video\n'
+        f'- "caption": engaging, human-sounding Instagram Reel caption {cta_instruction}\n'
         '- "hashtags": string of 6-8 relevant hashtags\n'
         "Return ONLY valid JSON."
     )
+
+    content_parts: list[str | dict[str, Any]] = [{"type": "text", "text": prompt_text}]
+    if payload.filename and re.fullmatch(r"[a-f0-9]{32}\.(mp4|mov)", payload.filename):
+        fpath = REELS_MEDIA_DIR / payload.filename
+        if fpath.exists() and fpath.stat().st_size <= 15 * 1024 * 1024:
+            mime = "video/mp4" if payload.filename.endswith(".mp4") else "video/quicktime"
+            b64_data = base64.b64encode(fpath.read_bytes()).decode("ascii")
+            content_parts.append({"type": "media", "mime_type": mime, "data": b64_data})
+            llm = get_chat_model("gemini", "gemini-3.5-flash-lite", temperature=0.6)
+
     resp = await llm.ainvoke(
         [
             SystemMessage(content="You are an expert Instagram Reels growth strategist."),
-            HumanMessage(content=prompt),
+            HumanMessage(content=content_parts),
         ]
     )
     raw = str(resp.content).strip()
