@@ -335,10 +335,10 @@ export default function SettingsPage() {
                 <ExternalLink className="h-3.5 w-3.5 text-zinc-400" />
               </Link>
               <Link
-                href="/welcome"
+                href="/terms"
                 className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 font-semibold text-zinc-800 hover:bg-zinc-100"
               >
-                <span>Brand Intro Page</span>
+                <span>Terms of Service</span>
                 <ExternalLink className="h-3.5 w-3.5 text-zinc-400" />
               </Link>
               <Link
