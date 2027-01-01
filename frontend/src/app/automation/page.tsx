@@ -270,7 +270,31 @@ export default function AutomationPage() {
       method: "DELETE",
     });
     if (editingRuleId === ruleId) setEditingRuleId(null);
+    setStatusMsg("Automation removed.");
     await loadRules(accountId);
+  }
+
+  async function removeMediaAutomation(mediaId: string, rule: RuleRow) {
+    const auth = getStoredAuth();
+    if (!auth || !accountId) return;
+    const ids = rule.conditions?.media_ids;
+    if (Array.isArray(ids) && ids.length > 1) {
+      const remaining = ids.filter((id) => id !== mediaId);
+      await apiFetch(`/accounts/${accountId}/automation-rules/${rule.id}`, {
+        ...auth,
+        method: "PATCH",
+        body: JSON.stringify({
+          conditions: {
+            ...rule.conditions,
+            ...(remaining.length === 1 ? { media_id: remaining[0], media_ids: undefined } : { media_ids: remaining }),
+          },
+        }),
+      });
+      setStatusMsg("Removed automation from this Reel.");
+      await loadRules(accountId);
+      return;
+    }
+    await deleteRule(rule.id);
   }
 
   return (
@@ -313,6 +337,18 @@ export default function AutomationPage() {
               ))
             )}
           </select>
+
+          {editingRuleId && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => deleteRule(editingRuleId)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Remove Automation
+            </button>
+          )}
 
           <button
             type="button"
@@ -458,11 +494,18 @@ export default function AutomationPage() {
                       const existingRule = findRuleForMedia(item.id);
                       const isReel = item.media_type === "VIDEO";
                       return (
-                        <button
+                        <div
                           key={item.id}
-                          type="button"
+                          role="button"
+                          tabIndex={0}
                           onClick={() => toggleMediaSelection(item.id)}
-                          className={`group relative aspect-[9/14] overflow-hidden rounded-2xl bg-zinc-950 text-left transition-all ${
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              toggleMediaSelection(item.id);
+                            }
+                          }}
+                          className={`group relative aspect-[9/14] cursor-pointer overflow-hidden rounded-2xl bg-zinc-950 text-left transition-all ${
                             active
                               ? "ring-4 ring-[#c8ff00] scale-[0.99]"
                               : "border border-zinc-200 hover:scale-[1.01] hover:shadow-md"
@@ -480,15 +523,28 @@ export default function AutomationPage() {
                             </div>
                           )}
                           {existingRule && (
-                            <span
-                              className={`absolute left-2.5 top-2.5 rounded-full px-2 py-0.5 text-[10px] font-bold shadow ${
-                                existingRule.is_enabled
-                                  ? "bg-[#c8ff00] text-zinc-950"
-                                  : "bg-zinc-800/85 text-zinc-300"
-                              }`}
-                            >
-                              {existingRule.is_enabled ? "Automated" : "Paused"}
-                            </span>
+                            <>
+                              <span
+                                className={`absolute left-2.5 top-2.5 rounded-full px-2 py-0.5 text-[10px] font-bold shadow ${
+                                  existingRule.is_enabled
+                                    ? "bg-[#c8ff00] text-zinc-950"
+                                    : "bg-zinc-800/85 text-zinc-300"
+                                }`}
+                              >
+                                {existingRule.is_enabled ? "Automated" : "Paused"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void removeMediaAutomation(item.id, existingRule);
+                                }}
+                                title="Remove automation from this Reel"
+                                className="absolute right-2.5 top-2.5 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur transition hover:bg-rose-600"
+                              >
+                                Remove ×
+                              </button>
+                            </>
                           )}
                           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-3 pt-10 text-white">
                             <div className="flex items-center justify-between text-[10px] text-zinc-300 mb-1">
@@ -503,7 +559,7 @@ export default function AutomationPage() {
                               {item.caption || "No caption"}
                             </div>
                           </div>
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
