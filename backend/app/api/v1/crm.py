@@ -16,7 +16,13 @@ from app.schemas.crm import LeadCreateRequest, LeadResponse, LeadUpdateRequest
 router = APIRouter(prefix="/leads", tags=["leads"])
 
 
-def _to_response(lead: Lead) -> LeadResponse:
+def _to_response(
+    lead: Lead,
+    *,
+    customer_username: str | None = None,
+    customer_ig_id: str | None = None,
+    ig_username: str | None = None,
+) -> LeadResponse:
     return LeadResponse(
         id=lead.id,
         workspace_id=lead.workspace_id,
@@ -31,6 +37,9 @@ def _to_response(lead: Lead) -> LeadResponse:
         assigned_user_id=lead.assigned_user_id,
         created_at=lead.created_at,
         updated_at=lead.updated_at,
+        customer_username=customer_username,
+        customer_ig_id=customer_ig_id,
+        ig_username=ig_username,
     )
 
 
@@ -43,7 +52,12 @@ async def list_leads(
     db: AsyncSession = Depends(get_db),
 ) -> list[LeadResponse]:
     """List CRM leads in the active workspace with optional account/status/reminder filters."""
-    stmt = select(Lead).where(Lead.workspace_id == caller.workspace_id)
+    stmt = (
+        select(Lead, Customer.ig_username, Customer.ig_scoped_user_id, InstagramAccount.ig_username)
+        .join(Customer, Customer.id == Lead.customer_id)
+        .join(InstagramAccount, InstagramAccount.id == Lead.instagram_account_id)
+        .where(Lead.workspace_id == caller.workspace_id)
+    )
     if account_id is not None:
         stmt = stmt.where(Lead.instagram_account_id == account_id)
     if status_filter is not None:
@@ -51,8 +65,16 @@ async def list_leads(
     if due_only:
         stmt = stmt.where(Lead.follow_up_at.is_not(None), Lead.follow_up_at <= datetime.now(UTC))
 
-    leads = (await db.scalars(stmt.order_by(Lead.updated_at.desc()))).all()
-    return [_to_response(lead) for lead in leads]
+    rows = (await db.execute(stmt.order_by(Lead.updated_at.desc()))).all()
+    return [
+        _to_response(
+            lead,
+            customer_username=cust_username,
+            customer_ig_id=cust_ig_id,
+            ig_username=acct_username,
+        )
+        for lead, cust_username, cust_ig_id, acct_username in rows
+    ]
 
 
 @router.post("", response_model=LeadResponse, status_code=status.HTTP_201_CREATED)
@@ -95,7 +117,12 @@ async def create_lead(
     db.add(lead)
     await db.commit()
     await db.refresh(lead)
-    return _to_response(lead)
+    return _to_response(
+        lead,
+        customer_username=customer.ig_username,
+        customer_ig_id=customer.ig_scoped_user_id,
+        ig_username=account.ig_username,
+    )
 
 
 @router.patch("/{lead_id}", response_model=LeadResponse)
@@ -122,7 +149,7 @@ async def update_lead(
 @router.delete("/{lead_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_lead(
     lead_id: uuid.UUID,
-    caller: WorkspaceMember = Depends(require_workspace_role("owner", "admin")),
+    caller: WorkspaceMember = Depends(require_workspace_role("owner", "admin", "operator")),
     db: AsyncSession = Depends(get_db),
 ) -> None:
     """Delete a lead."""

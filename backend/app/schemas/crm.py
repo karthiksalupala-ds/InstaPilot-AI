@@ -5,7 +5,13 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 LeadStatus = Literal["new", "qualified", "contacted", "converted", "lost"]
-RuleTriggerType = Literal["dm_received", "comment_received", "keyword_match"]
+RuleTriggerType = Literal[
+    "dm_received",
+    "comment_received",
+    "keyword_match",
+    "story_reply",
+    "story_mention",
+]
 
 
 class LeadCreateRequest(BaseModel):
@@ -43,6 +49,9 @@ class LeadResponse(BaseModel):
     assigned_user_id: uuid.UUID | None
     created_at: datetime
     updated_at: datetime
+    customer_username: str | None = None
+    customer_ig_id: str | None = None
+    ig_username: str | None = None
 
 
 class AutomationRuleCreateRequest(BaseModel):

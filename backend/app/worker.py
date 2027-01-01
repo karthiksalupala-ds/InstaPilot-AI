@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar
@@ -14,7 +15,7 @@ from app.db.session import AsyncSessionLocal
 from app.models.instagram import Agent, InstagramAccount, OAuthToken
 from app.models.knowledge import KnowledgeDocument
 from app.models.messaging import Conversation, Customer
-from app.models.operations import Notification
+from app.models.operations import Lead, Notification
 from app.services.agent_graph import run_agent_graph
 from app.services.automation_engine import evaluate_automation_rules
 from app.services.instagram_messaging import MetaInstagramMessagingClient, check_account_rate_limit
@@ -101,6 +102,37 @@ async def process_instagram_event(ctx: dict[str, Any], event_data: dict[str, Any
                         is_sandbox=False,
                         send_callback=_send_reply,
                     )
+
+                    # Auto-capture CRM lead on high-intent DMs or contact info
+                    if customer is not None:
+                        high_intent = conversation.last_intent in (
+                            "pricing_question",
+                            "product_inquiry",
+                            "booking_request",
+                        )
+                        has_contact = bool(
+                            re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+|\+?\d[\d\s-]{7,}\d", msg.content)
+                        )
+                        if high_intent or has_contact:
+                            existing_lead = await db.scalar(
+                                select(Lead).where(
+                                    Lead.customer_id == customer.id,
+                                    Lead.instagram_account_id == account.id,
+                                )
+                            )
+                            if existing_lead is None:
+                                db.add(
+                                    Lead(
+                                        workspace_id=account.workspace_id,
+                                        instagram_account_id=account.id,
+                                        customer_id=customer.id,
+                                        conversation_id=conversation.id,
+                                        status="new",
+                                        interest_category=conversation.last_intent or "contact_shared",
+                                        notes=f"Auto-captured from DM: {msg.content[:180]}",
+                                    )
+                                )
+                                await db.commit()
             return str(msg.id)
     finally:
         await redis_client.aclose()

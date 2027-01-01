@@ -70,9 +70,17 @@ def extract_normalized_events(payload: dict[str, Any]) -> list[NormalizedWebhook
 
             text = str(message.get("text") or "")
             attachments = message.get("attachments", [])
+            reply_to_story = (message.get("reply_to") or {}).get("story")
             media_url = None
             msg_type = "text"
-            if attachments:
+            extra_meta: dict[str, Any] = {"raw_timestamp": msg_event.get("timestamp")}
+            if reply_to_story and isinstance(reply_to_story, dict):
+                msg_type = "story_reply"
+                extra_meta["story_id"] = reply_to_story.get("id")
+                extra_meta["story_url"] = reply_to_story.get("url")
+                if not text:
+                    text = "[Story reply]"
+            elif attachments:
                 first_att = attachments[0]
                 media_url = first_att.get("payload", {}).get("url")
                 msg_type = str(first_att.get("type", "image"))
@@ -89,7 +97,7 @@ def extract_normalized_events(payload: dict[str, Any]) -> list[NormalizedWebhook
                     message_type=msg_type,
                     content=text,
                     media_url=media_url,
-                    metadata={"raw_timestamp": msg_event.get("timestamp")},
+                    metadata=extra_meta,
                 )
             )
 

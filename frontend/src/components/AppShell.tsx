@@ -48,11 +48,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [activeId, setActiveId] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [newModalOpen, setNewModalOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     const auth = getStoredAuth();
     if (!auth) return;
     apiFetch<UserMe>("/auth/me", auth).then(setMe).catch(() => undefined);
+    const refreshUnread = () => {
+      apiFetch<Array<{ unread_count: number }>>("/inbox/conversations?unread_only=true", auth)
+        .then((rows) => setUnreadCount(rows.reduce((sum, r) => sum + (r.unread_count || 0), 0)))
+        .catch(() => undefined);
+    };
+    refreshUnread();
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") refreshUnread();
+    }, 15000);
     apiFetch<SidebarAccount[]>("/instagram/accounts", auth)
       .then((list) => {
         setAccounts(list);
@@ -66,6 +76,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }
       })
       .catch(() => undefined);
+    return () => clearInterval(timer);
   }, [pathname]);
 
   const activeAccount = accounts.find((a) => a.id === activeId) || accounts[0] || null;
@@ -234,7 +245,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }`}
               >
                 <Icon className={`h-4 w-4 ${active ? "text-zinc-950" : "text-zinc-400"}`} />
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+                {item.href === "/inbox" && unreadCount > 0 && (
+                  <span className="rounded-full bg-[#0095F6] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
               </Link>
             );
           })}

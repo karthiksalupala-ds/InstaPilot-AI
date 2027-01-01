@@ -41,6 +41,8 @@ class ConversationListItem(BaseModel):
     unread_count: int
     window_expires_at: datetime | None
     last_message_at: datetime
+    last_message_preview: str | None = None
+    last_message_sender: str | None = None
 
 
 class ConversationDetailResponse(BaseModel):

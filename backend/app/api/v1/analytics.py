@@ -2,12 +2,13 @@ import json
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from langchain_core.messages import HumanMessage, SystemMessage
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import Table, func, or_, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_workspace_role
@@ -16,7 +17,7 @@ from app.core.crypto import decrypt_token
 from app.db.session import get_db
 from app.models.instagram import InstagramAccount, OAuthToken
 from app.models.messaging import Conversation, Message
-from app.models.operations import AgentExecutionLog, Lead, Notification
+from app.models.operations import AgentExecutionLog, FollowerSnapshot, Lead, Notification
 from app.models.tenant import WorkspaceMember
 from app.schemas.analytics import (
     AgentExecutionLogResponse,
@@ -301,6 +302,7 @@ async def get_insights_dashboard(
     profile_stats: dict[str, Any] | None = None
     top_reels: list[dict[str, Any]] = []
     reel_analysis = ""
+    follower_growth: list[dict[str, Any]] = []
 
     target_row = None
     if account_id is not None:
@@ -327,12 +329,69 @@ async def get_insights_dashboard(
                 )
                 if p_resp.status_code == 200:
                     pdata = p_resp.json()
+                    f_count = int(pdata.get("followers_count") or 0)
+                    fl_count = int(pdata.get("follows_count") or 0)
+                    m_count = int(pdata.get("media_count") or 0)
                     profile_stats = {
                         "ig_username": acc.ig_username,
-                        "followers_count": pdata.get("followers_count", 0),
-                        "follows_count": pdata.get("follows_count", 0),
-                        "media_count": pdata.get("media_count", 0),
+                        "followers_count": f_count,
+                        "follows_count": fl_count,
+                        "media_count": m_count,
                     }
+                    try:
+                        conn = await db.connection()
+                        await conn.run_sync(
+                            lambda sync_conn: FollowerSnapshot.metadata.create_all(
+                                sync_conn,
+                                tables=[cast(Table, FollowerSnapshot.__table__)],
+                                checkfirst=True,
+                            )
+                        )
+                        today_str = datetime.now(UTC).date().isoformat()
+                        existing_snap = await db.scalar(
+                            select(FollowerSnapshot).where(
+                                FollowerSnapshot.instagram_account_id == acc.id,
+                                FollowerSnapshot.snapshot_date == today_str,
+                            )
+                        )
+                        if existing_snap is None:
+                            db.add(
+                                FollowerSnapshot(
+                                    workspace_id=acc.workspace_id,
+                                    instagram_account_id=acc.id,
+                                    snapshot_date=today_str,
+                                    followers_count=f_count,
+                                    follows_count=fl_count,
+                                    media_count=m_count,
+                                )
+                            )
+                        else:
+                            existing_snap.followers_count = f_count
+                            existing_snap.follows_count = fl_count
+                            existing_snap.media_count = m_count
+                        await db.commit()
+
+                        snaps = (
+                            await db.scalars(
+                                select(FollowerSnapshot)
+                                .where(FollowerSnapshot.instagram_account_id == acc.id)
+                                .order_by(FollowerSnapshot.snapshot_date.asc())
+                                .limit(30)
+                            )
+                        ).all()
+                        prev_val: int | None = None
+                        for snap in snaps:
+                            delta = (snap.followers_count - prev_val) if prev_val is not None else 0
+                            follower_growth.append(
+                                {
+                                    "date": snap.snapshot_date[5:],
+                                    "followers": snap.followers_count,
+                                    "delta": delta,
+                                }
+                            )
+                            prev_val = snap.followers_count
+                    except (SQLAlchemyError, ValueError, RuntimeError) as snap_exc:
+                        logging.getLogger(__name__).warning("Follower snapshot failed: %s", snap_exc)
                 m_resp = await client.get(
                     f"{base}/{acc.ig_user_id}/media",
                     params={
@@ -396,6 +455,7 @@ async def get_insights_dashboard(
         "reply_split": reply_split,
         "top_reels": top_reels,
         "reel_analysis": reel_analysis,
+        "follower_growth": follower_growth,
     }
 
 

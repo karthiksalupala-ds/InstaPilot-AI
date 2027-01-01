@@ -52,6 +52,7 @@ interface InsightsDashboardData {
     comments_count: number;
   }>;
   reel_analysis: string;
+  follower_growth?: Array<{ date: string; followers: number; delta: number }>;
 }
 
 const PIE_COLORS = ["#c8ff00", "#18181b", "#6366f1", "#10b981", "#f59e0b"];
@@ -314,6 +315,59 @@ export default function AnalyticsPage() {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Daily Follower Growth & Net Change */}
+          <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-bold text-zinc-950">Follower Growth &amp; Daily Net Change</h2>
+                <p className="text-xs text-zinc-500">
+                  Daily follower snapshots tracked automatically whenever you open Analytics
+                </p>
+              </div>
+              {insights?.follower_growth && insights.follower_growth.length > 0 && (
+                <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-bold text-zinc-900">
+                  {insights.follower_growth[insights.follower_growth.length - 1].followers.toLocaleString()} total
+                </span>
+              )}
+            </div>
+            {!insights?.follower_growth || insights.follower_growth.length === 0 ? (
+              <div className="py-4 text-xs text-zinc-400">
+                Select an active Instagram profile to start recording daily follower snapshots.
+              </div>
+            ) : (
+              <div className="flex items-end gap-2 h-28 pt-2">
+                {(() => {
+                  const pts = insights.follower_growth;
+                  const maxF = Math.max(1, ...pts.map((p) => p.followers));
+                  const minF = Math.min(...pts.map((p) => p.followers));
+                  const span = Math.max(1, maxF - minF);
+                  return pts.map((p) => {
+                    const hPct = pts.length === 1 ? 65 : 25 + Math.round(((p.followers - minF) / span) * 70);
+                    return (
+                      <div key={p.date} className="flex-1 flex flex-col items-center gap-1">
+                        <span
+                          className={`text-[10px] font-bold ${
+                            p.delta > 0 ? "text-emerald-600" : p.delta < 0 ? "text-rose-600" : "text-zinc-400"
+                          }`}
+                        >
+                          {p.delta > 0 ? `+${p.delta}` : p.delta < 0 ? `${p.delta}` : "—"}
+                        </span>
+                        <div className="w-full flex items-end justify-center h-16">
+                          <div
+                            title={`${p.date}: ${p.followers.toLocaleString()} followers`}
+                            className="w-full max-w-[24px] rounded-t bg-[#c8ff00] border border-zinc-300"
+                            style={{ height: `${hPct}%` }}
+                          />
+                        </div>
+                        <span className="text-[9px] text-zinc-400">{p.date}</span>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            )}
           </div>
         </div>
 

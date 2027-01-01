@@ -216,6 +216,9 @@ export default function AccountHubPage() {
 
   const commentRules = rules.filter((r) => r.trigger_type === "comment_received");
   const dmRules = rules.filter((r) => r.trigger_type === "dm_received");
+  const storyRules = rules.filter(
+    (r) => r.trigger_type === "story_reply" || r.trigger_type === "story_mention"
+  );
 
   function findRuleForMedia(mediaId: string): RuleRow | undefined {
     return commentRules.find(
@@ -1253,6 +1256,93 @@ export default function AccountHubPage() {
                 <div className="rounded-xl bg-zinc-950 p-3 text-xs text-white">{sandboxReply}</div>
               )}
             </div>
+
+            {/* Story Reply & Story Mention Automation */}
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
+              <div>
+                <h3 className="text-sm font-bold text-zinc-950">Story Reply &amp; Mention Automation</h3>
+                <p className="text-xs text-zinc-500">
+                  Auto-DM anyone who replies to your Story or @mentions you in theirs.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const auth = getStoredAuth();
+                    if (!auth) return;
+                    await apiFetch(`/accounts/${accountId}/automation-rules`, {
+                      ...auth,
+                      method: "POST",
+                      body: JSON.stringify({
+                        name: "Story Reply Auto-DM",
+                        trigger_type: "story_reply",
+                        conditions: { channel: "dm", keywords: dmKeywords.split(",").map((k) => k.trim()).filter(Boolean) },
+                        actions: {
+                          auto_reply_dm: dmReplyText || "Thanks for replying to my story! Here are the details:",
+                          button_title: dmButtonTitle || undefined,
+                          link_url: dmLinkUrl || undefined,
+                        },
+                        is_enabled: true,
+                      }),
+                    });
+                    setStatusMsg("Story Reply automation rule added!");
+                    await refreshAll();
+                  }}
+                  className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-950 hover:text-white transition"
+                >
+                  + Story Reply Rule
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const auth = getStoredAuth();
+                    if (!auth) return;
+                    await apiFetch(`/accounts/${accountId}/automation-rules`, {
+                      ...auth,
+                      method: "POST",
+                      body: JSON.stringify({
+                        name: "Story Mention Thank-You",
+                        trigger_type: "story_mention",
+                        conditions: { channel: "dm", keywords: [] },
+                        actions: {
+                          auto_reply_dm: "Thank you so much for the story mention! Really appreciate the support 🙌",
+                        },
+                        is_enabled: true,
+                      }),
+                    });
+                    setStatusMsg("Story Mention thank-you rule added!");
+                    await refreshAll();
+                  }}
+                  className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-950 hover:text-white transition"
+                >
+                  + Story Mention Rule
+                </button>
+              </div>
+              {storyRules.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  {storyRules.map((r) => (
+                    <div key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs">
+                      <span className="font-medium truncate">{r.name}</span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleRuleEnabled(r)}
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            r.is_enabled ? "bg-[#c8ff00] text-zinc-950" : "bg-zinc-200 text-zinc-600"
+                          }`}
+                        >
+                          {r.is_enabled ? "ON" : "OFF"}
+                        </button>
+                        <button type="button" onClick={() => deleteRule(r.id)} className="text-zinc-400 hover:text-rose-600">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* DM Keyword Rules with 1-Click Presets & Clickable Buttons */}
@@ -1342,6 +1432,93 @@ export default function AccountHubPage() {
                     </button>
                   </div>
                 ))
+              )}
+            </div>
+
+            {/* Story Reply & Story Mention Automation */}
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
+              <div>
+                <h3 className="text-sm font-bold text-zinc-950">Story Reply &amp; Mention Automation</h3>
+                <p className="text-xs text-zinc-500">
+                  Auto-DM anyone who replies to your Story or @mentions you in theirs.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const auth = getStoredAuth();
+                    if (!auth) return;
+                    await apiFetch(`/accounts/${accountId}/automation-rules`, {
+                      ...auth,
+                      method: "POST",
+                      body: JSON.stringify({
+                        name: "Story Reply Auto-DM",
+                        trigger_type: "story_reply",
+                        conditions: { channel: "dm", keywords: dmKeywords.split(",").map((k) => k.trim()).filter(Boolean) },
+                        actions: {
+                          auto_reply_dm: dmReplyText || "Thanks for replying to my story! Here are the details:",
+                          button_title: dmButtonTitle || undefined,
+                          link_url: dmLinkUrl || undefined,
+                        },
+                        is_enabled: true,
+                      }),
+                    });
+                    setStatusMsg("Story Reply automation rule added!");
+                    await refreshAll();
+                  }}
+                  className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-950 hover:text-white transition"
+                >
+                  + Story Reply Rule
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const auth = getStoredAuth();
+                    if (!auth) return;
+                    await apiFetch(`/accounts/${accountId}/automation-rules`, {
+                      ...auth,
+                      method: "POST",
+                      body: JSON.stringify({
+                        name: "Story Mention Thank-You",
+                        trigger_type: "story_mention",
+                        conditions: { channel: "dm", keywords: [] },
+                        actions: {
+                          auto_reply_dm: "Thank you so much for the story mention! Really appreciate the support 🙌",
+                        },
+                        is_enabled: true,
+                      }),
+                    });
+                    setStatusMsg("Story Mention thank-you rule added!");
+                    await refreshAll();
+                  }}
+                  className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-950 hover:text-white transition"
+                >
+                  + Story Mention Rule
+                </button>
+              </div>
+              {storyRules.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  {storyRules.map((r) => (
+                    <div key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs">
+                      <span className="font-medium truncate">{r.name}</span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleRuleEnabled(r)}
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            r.is_enabled ? "bg-[#c8ff00] text-zinc-950" : "bg-zinc-200 text-zinc-600"
+                          }`}
+                        >
+                          {r.is_enabled ? "ON" : "OFF"}
+                        </button>
+                        <button type="button" onClick={() => deleteRule(r.id)} className="text-zinc-400 hover:text-rose-600">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           </div>

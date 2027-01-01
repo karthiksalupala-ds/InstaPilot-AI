@@ -14,6 +14,10 @@ def _rule_matches(rule: AutomationRule, message: Message, channel: str) -> bool:
         return False
     if rule.trigger_type == "comment_received" and channel != "comment_thread":
         return False
+    if rule.trigger_type == "story_reply" and not (channel == "dm" and message.message_type == "story_reply"):
+        return False
+    if rule.trigger_type == "story_mention" and not (channel == "dm" and message.message_type == "story_mention"):
+        return False
 
     conditions = rule.conditions or {}
     req_channel = conditions.get("channel")
