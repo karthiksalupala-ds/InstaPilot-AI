@@ -127,7 +127,7 @@ export default function KnowledgePage() {
         <button
           type="submit"
           disabled={!accountId}
-          className="rounded-full bg-[#c8ff00] px-5 py-2 text-xs font-bold text-zinc-950 hover:bg-[#b8f000] disabled:opacity-50"
+          className="rounded-full bg-indigo-600 px-5 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
         >
           + Add & Index Document
         </button>

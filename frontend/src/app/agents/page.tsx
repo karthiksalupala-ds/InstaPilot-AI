@@ -69,7 +69,7 @@ export default function AgentsPage() {
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                     account.is_agent_enabled
-                      ? "bg-[#c8ff00] text-zinc-950"
+                      ? "bg-indigo-600 text-white"
                       : "bg-zinc-100 text-zinc-500"
                   }`}
                 >

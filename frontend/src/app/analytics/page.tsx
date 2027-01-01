@@ -55,7 +55,7 @@ interface InsightsDashboardData {
   follower_growth?: Array<{ date: string; followers: number; delta: number }>;
 }
 
-const PIE_COLORS = ["#c8ff00", "#18181b", "#6366f1", "#10b981", "#f59e0b"];
+const PIE_COLORS = ["#4f46e5", "#18181b", "#ec4899", "#10b981", "#f59e0b"];
 
 function DonutChart({
   title,
@@ -259,7 +259,7 @@ export default function AnalyticsPage() {
                   <span className="h-2.5 w-2.5 rounded-sm bg-zinc-950" /> Follower
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#c8ff00] border border-zinc-300" /> AI Reply
+                  <span className="h-2.5 w-2.5 rounded-sm bg-indigo-600" /> AI Reply
                 </span>
               </div>
             </div>
@@ -277,7 +277,7 @@ export default function AnalyticsPage() {
                       />
                       <div
                         title={`${d.date}: ${d.ai} AI replies`}
-                        className="w-2 rounded-t bg-[#c8ff00] border border-zinc-300 transition-all"
+                        className="w-2 rounded-t bg-indigo-600 transition-all"
                         style={{ height: `${Math.max(aiH, d.ai > 0 ? 8 : 2)}%` }}
                       />
                     </div>
@@ -297,7 +297,7 @@ export default function AnalyticsPage() {
                   Hours when your followers message &amp; engage most (best times to post Reels)
                 </p>
               </div>
-              <span className="rounded-full bg-[#c8ff00] px-2.5 py-0.5 text-[10px] font-bold text-zinc-950">
+              <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold text-white">
                 Peak: {insights?.peak_hour_label || "6p"}
               </span>
             </div>
@@ -357,7 +357,7 @@ export default function AnalyticsPage() {
                         <div className="w-full flex items-end justify-center h-16">
                           <div
                             title={`${p.date}: ${p.followers.toLocaleString()} followers`}
-                            className="w-full max-w-[24px] rounded-t bg-[#c8ff00] border border-zinc-300"
+                            className="w-full max-w-[24px] rounded-t bg-indigo-600"
                             style={{ height: `${hPct}%` }}
                           />
                         </div>
@@ -437,7 +437,7 @@ export default function AnalyticsPage() {
       {/* Row 4: Clean Visual Suggested Next Reels Cards + Top Questions */}
       <div className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-4">
         <div className="flex items-center gap-2">
-          <span className="rounded-lg bg-[#c8ff00] p-1.5 text-zinc-950">
+          <span className="rounded-lg bg-indigo-600 p-1.5 text-white">
             <Sparkles className="h-4 w-4" />
           </span>
           <div>
@@ -473,7 +473,7 @@ export default function AnalyticsPage() {
               return (
                 <div key={idx} className="rounded-xl bg-zinc-950 p-4 text-white flex flex-col justify-between space-y-3">
                   <div className="space-y-1.5">
-                    <div className="text-xs font-bold text-[#c8ff00]">{idea.title}</div>
+                    <div className="text-xs font-bold text-indigo-400">{idea.title}</div>
                     {idea.hook && (
                       <div className="text-[11px] font-medium text-zinc-100">&ldquo;{idea.hook}&rdquo;</div>
                     )}

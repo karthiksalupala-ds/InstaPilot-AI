@@ -169,7 +169,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <span className="truncate">@{acc.ig_username}</span>
                   <span
                     className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
-                      acc.is_agent_enabled ? "bg-[#c8ff00] text-zinc-950" : "bg-zinc-200 text-zinc-600"
+                      acc.is_agent_enabled ? "bg-indigo-600 text-white" : "bg-zinc-200 text-zinc-600"
                     }`}
                   >
                     {acc.is_agent_enabled ? "AI ON" : "OFF"}
@@ -220,7 +220,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setNewModalOpen(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#c8ff00] px-4 py-2 text-xs font-bold text-zinc-950 transition hover:bg-[#b8f000] active:scale-[0.99]"
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-indigo-700 active:scale-[0.99]"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
             New Automation
@@ -263,7 +263,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
             <div
-              className="h-full rounded-full bg-[#c8ff00] transition-all"
+              className="h-full rounded-full bg-indigo-600 transition-all"
               style={{ width: accounts.length > 0 ? "100%" : "12%" }}
             />
           </div>
@@ -348,7 +348,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => launchBuilder("comments")}
                 className="rounded-2xl border border-zinc-200 p-4 text-left transition hover:border-zinc-950 hover:bg-zinc-50 space-y-2"
               >
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#c8ff00] px-2.5 py-0.5 text-[10px] font-bold text-zinc-950">
+                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold text-white">
                   <Sparkles className="h-3 w-3" /> COMMENTS
                 </span>
                 <div className="text-sm font-bold text-zinc-950">DM on Reel or Post</div>

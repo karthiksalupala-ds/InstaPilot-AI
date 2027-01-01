@@ -136,7 +136,7 @@ export function PilotCopilot({
           <img
             src="/copilot-icon.jpg"
             alt="Pilot Copilot"
-            className="h-7 w-7 rounded-full object-cover ring-1 ring-[#c8ff00]/40"
+            className="h-7 w-7 rounded-full object-cover ring-1 ring-indigo-400/50"
           />
           Pilot Copilot
         </button>
@@ -150,7 +150,7 @@ export function PilotCopilot({
               <img
                 src="/copilot-icon.jpg"
                 alt="Pilot Copilot"
-                className="h-7 w-7 rounded-full object-cover ring-1 ring-[#c8ff00]/40"
+                className="h-7 w-7 rounded-full object-cover ring-1 ring-indigo-400/50"
               />
               <div>
                 <div className="text-xs font-bold">Pilot Copilot</div>
@@ -165,7 +165,7 @@ export function PilotCopilot({
                 disabled={learning}
                 onClick={() => void handleLearnStyle()}
                 title="Analyze your past replies to auto-write AGENT.md"
-                className="inline-flex items-center gap-1 rounded-full bg-[#c8ff00] px-2.5 py-1 text-[10px] font-bold text-zinc-950 hover:bg-[#b8f000] disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
               >
                 <Wand2 className="h-3 w-3" />
                 {learning ? "Learning..." : "Learn Style"}
@@ -208,7 +208,7 @@ export function PilotCopilot({
                               window.dispatchEvent(new CustomEvent("instapilot:switch-tab", { detail: targetTab }));
                             }
                           }}
-                          className="rounded-full bg-[#c8ff00] px-2.5 py-0.5 text-[10px] font-bold text-zinc-950 hover:brightness-95 transition"
+                          className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold text-white hover:brightness-95 transition"
                           title={`Open ${targetTab === "knowledge" ? "Knowledge Base" : "AGENT.md Playbook"}`}
                         >
                           ✓ {act} →
@@ -266,7 +266,7 @@ export function PilotCopilot({
             <button
               type="submit"
               disabled={loading || !input.trim()}
-              className="rounded-full bg-[#c8ff00] p-2 text-zinc-950 hover:bg-[#b8f000] disabled:opacity-50"
+              className="rounded-full bg-indigo-600 p-2 text-white hover:bg-indigo-700 disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
             </button>

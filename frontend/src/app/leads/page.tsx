@@ -22,7 +22,7 @@ interface LeadRow {
 }
 
 const STATUS_BADGE: Record<string, string> = {
-  new: "bg-[#c8ff00] text-zinc-950",
+  new: "bg-indigo-600 text-white",
   qualified: "bg-indigo-100 text-indigo-800",
   contacted: "bg-amber-100 text-amber-800",
   converted: "bg-emerald-100 text-emerald-800",
@@ -148,7 +148,7 @@ export default function LeadsPage() {
           <button
             type="button"
             onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#c8ff00] px-4 py-2 text-xs font-bold text-zinc-950 hover:brightness-95"
+            className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:brightness-95"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV

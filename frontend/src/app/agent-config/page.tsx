@@ -164,7 +164,7 @@ export default function AgentConfigPage() {
                   <button
                     type="button"
                     onClick={saveConfig}
-                    className="rounded-full bg-[#c8ff00] px-5 py-2 text-sm font-semibold text-zinc-950 hover:bg-[#b8f000]"
+                    className="rounded-full bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
                   >
                     Save Configuration
                   </button>
@@ -182,7 +182,7 @@ export default function AgentConfigPage() {
               <span className="text-xs font-semibold">
                 {activeAccount ? `@${activeAccount.ig_username}` : "@sandbox"}
               </span>
-              <span className="text-[10px] text-[#c8ff00]">Sandbox</span>
+              <span className="text-[10px] text-indigo-400">Sandbox</span>
             </div>
 
             <div className="my-4 space-y-3 min-h-[220px] px-1">
