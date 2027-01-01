@@ -1,3 +1,4 @@
+import asyncio
 from typing import Any
 
 import httpx
@@ -44,6 +45,22 @@ class MetaInstagramMessagingClient:
         else:
             async with httpx.AsyncClient(timeout=20.0) as client:
                 resp = await client.post(url, headers=headers, **kwargs)
+
+        if resp.is_error:
+            try:
+                err_msg = resp.json().get("error", {}).get("message") or resp.reason_phrase
+            except ValueError:
+                err_msg = resp.reason_phrase
+            raise MetaAPIError(f"Meta API ({resp.status_code}): {err_msg}")
+        return dict(resp.json())
+
+    async def _get(self, url: str, access_token: str, **kwargs: Any) -> dict[str, Any]:
+        headers = {"Authorization": f"Bearer {access_token}"}
+        if self._external_client is not None:
+            resp = await self._external_client.get(url, headers=headers, **kwargs)
+        else:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                resp = await client.get(url, headers=headers, **kwargs)
 
         if resp.is_error:
             try:
@@ -150,3 +167,49 @@ class MetaInstagramMessagingClient:
             access_token=access_token,
             json={"message": text},
         )
+
+    async def publish_reel(
+        self,
+        *,
+        ig_user_id: str,
+        video_url: str,
+        caption: str,
+        access_token: str,
+        cover_url: str | None = None,
+        share_to_feed: bool = True,
+    ) -> str:
+        """Create a Reels media container, wait for processing, and publish it."""
+        base = self._base_url()
+        payload: dict[str, Any] = {
+            "media_type": "REELS",
+            "video_url": video_url,
+            "caption": caption,
+            "share_to_feed": share_to_feed,
+        }
+        if cover_url:
+            payload["cover_url"] = cover_url
+
+        container = await self._post(f"{base}/{ig_user_id}/media", access_token=access_token, json=payload)
+        container_id = str(container.get("id") or "")
+        if not container_id:
+            raise MetaAPIError("Meta API did not return a Reel container ID")
+
+        for _ in range(20):
+            status_resp = await self._get(
+                f"{base}/{container_id}",
+                access_token=access_token,
+                params={"fields": "status_code"},
+            )
+            status_code = str(status_resp.get("status_code") or "").upper()
+            if status_code == "FINISHED":
+                break
+            if status_code in ("ERROR", "EXPIRED"):
+                raise MetaAPIError(f"Reel processing failed with status: {status_code}")
+            await asyncio.sleep(3)
+
+        published = await self._post(
+            f"{base}/{ig_user_id}/media_publish",
+            access_token=access_token,
+            json={"creation_id": container_id},
+        )
+        return str(published.get("id") or container_id)

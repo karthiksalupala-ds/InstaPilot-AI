@@ -15,7 +15,7 @@ from app.db.session import AsyncSessionLocal
 from app.models.instagram import Agent, InstagramAccount, OAuthToken
 from app.models.knowledge import KnowledgeDocument
 from app.models.messaging import Conversation, Customer
-from app.models.operations import Lead, Notification
+from app.models.operations import Lead, Notification, ScheduledReel
 from app.services.agent_graph import run_agent_graph
 from app.services.automation_engine import evaluate_automation_rules
 from app.services.instagram_messaging import MetaInstagramMessagingClient, check_account_rate_limit
@@ -187,11 +187,40 @@ async def refresh_expiring_tokens(ctx: dict[str, Any]) -> int:
     return refreshed_count
 
 
+async def publish_due_reels(ctx: dict[str, Any]) -> int:
+    """Every-minute cron: publish scheduled Reels whose scheduled_at has arrived."""
+    from app.api.v1.reels import ensure_reels_table, execute_reel_publish
+
+    now = datetime.now(UTC)
+    published_count = 0
+    async with AsyncSessionLocal() as db:
+        await ensure_reels_table(db)
+        due_reels = (
+            await db.scalars(
+                select(ScheduledReel)
+                .where(
+                    ScheduledReel.status == "scheduled",
+                    ScheduledReel.scheduled_at.is_not(None),
+                    ScheduledReel.scheduled_at <= now,
+                )
+                .limit(10)
+            )
+        ).all()
+        for reel in due_reels:
+            updated = await execute_reel_publish(db, reel)
+            if updated.status == "published":
+                published_count += 1
+    return published_count
+
+
 class WorkerSettings:
     """ARQ background worker configuration."""
 
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
-    cron_jobs: ClassVar[list[Any]] = [cron(refresh_expiring_tokens, hour=3, minute=0)]
+    cron_jobs: ClassVar[list[Any]] = [
+        cron(refresh_expiring_tokens, hour=3, minute=0),
+        cron(publish_due_reels, minute=set(range(60))),
+    ]
     functions: ClassVar[list[Any]] = [
         process_instagram_event,
         index_knowledge_document_job,

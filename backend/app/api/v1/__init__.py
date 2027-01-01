@@ -11,6 +11,7 @@ from app.api.v1.health import router as health_router
 from app.api.v1.inbox import router as inbox_router
 from app.api.v1.instagram import router as instagram_router
 from app.api.v1.knowledge import router as knowledge_router
+from app.api.v1.reels import router as reels_router
 from app.api.v1.webhooks import router as webhooks_router
 from app.api.v1.workspaces import router as workspaces_router
 
@@ -21,6 +22,7 @@ api_router.include_router(workspaces_router)
 api_router.include_router(instagram_router)
 api_router.include_router(agents_router)
 api_router.include_router(knowledge_router)
+api_router.include_router(reels_router)
 api_router.include_router(inbox_router)
 api_router.include_router(crm_router)
 api_router.include_router(automation_router)

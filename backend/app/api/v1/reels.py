@@ -1,0 +1,413 @@
+import json
+import re
+import uuid
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, cast
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi.responses import FileResponse
+from langchain_core.messages import HumanMessage, SystemMessage
+from pydantic import BaseModel, Field
+from sqlalchemy import Table, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import require_workspace_role
+from app.core.crypto import decrypt_token
+from app.db.session import get_db
+from app.models.instagram import Agent, InstagramAccount, OAuthToken
+from app.models.messaging import Message
+from app.models.operations import AutomationRule, ScheduledReel
+from app.models.tenant import WorkspaceMember
+from app.services.instagram_messaging import MetaAPIError, MetaInstagramMessagingClient
+from app.services.llm_factory import get_chat_model
+
+router = APIRouter(prefix="/reels", tags=["reels"])
+REELS_MEDIA_DIR = Path("reels_media")
+MAX_VIDEO_BYTES = 60 * 1024 * 1024
+
+
+async def ensure_reels_table(db: AsyncSession) -> None:
+    conn = await db.connection()
+    await conn.run_sync(
+        lambda sync_conn: ScheduledReel.metadata.create_all(
+            sync_conn,
+            tables=[cast(Table, ScheduledReel.__table__)],
+            checkfirst=True,
+        )
+    )
+
+
+class AutoDmConfig(BaseModel):
+    enabled: bool = False
+    keywords: list[str] = Field(default_factory=lambda: ["LINK"])
+    comment_reply: str = "Sent to your DM! Check your messages 👇"
+    dm_text: str = "Here is the link you asked for!"
+    button_title: str | None = None
+    link_url: str | None = None
+
+
+class ReelCreateRequest(BaseModel):
+    instagram_account_id: uuid.UUID
+    video_url: str = Field(min_length=5, max_length=1500)
+    cover_url: str | None = Field(default=None, max_length=1500)
+    caption: str = Field(default="", max_length=2200)
+    publish_now: bool = False
+    scheduled_at: datetime | None = None
+    auto_dm: AutoDmConfig = Field(default_factory=AutoDmConfig)
+
+
+class ReelAiComposeRequest(BaseModel):
+    instagram_account_id: uuid.UUID
+    topic: str = Field(min_length=2, max_length=500)
+    auto_dm_keyword: str | None = Field(default="LINK", max_length=40)
+
+
+class ReelResponse(BaseModel):
+    id: uuid.UUID
+    instagram_account_id: uuid.UUID
+    ig_username: str
+    video_url: str
+    cover_url: str | None
+    caption: str
+    status: str
+    scheduled_at: datetime | None
+    published_at: datetime | None
+    ig_media_id: str | None
+    error_message: str | None
+    auto_dm_config: dict[str, Any]
+    automation_rule_id: uuid.UUID | None
+    created_at: datetime
+
+
+def _to_response(reel: ScheduledReel, ig_username: str) -> ReelResponse:
+    return ReelResponse(
+        id=reel.id,
+        instagram_account_id=reel.instagram_account_id,
+        ig_username=ig_username,
+        video_url=reel.video_url,
+        cover_url=reel.cover_url,
+        caption=reel.caption,
+        status=reel.status,
+        scheduled_at=reel.scheduled_at,
+        published_at=reel.published_at,
+        ig_media_id=reel.ig_media_id,
+        error_message=reel.error_message,
+        auto_dm_config=dict(reel.auto_dm_config or {}),
+        automation_rule_id=reel.automation_rule_id,
+        created_at=reel.created_at,
+    )
+
+
+async def execute_reel_publish(db: AsyncSession, reel: ScheduledReel) -> ScheduledReel:
+    """Publish a ScheduledReel to Instagram and auto-bind Comment-to-DM automation."""
+    row = (
+        await db.execute(
+            select(InstagramAccount, OAuthToken)
+            .join(OAuthToken, OAuthToken.instagram_account_id == InstagramAccount.id)
+            .where(InstagramAccount.id == reel.instagram_account_id)
+        )
+    ).first()
+    if row is None:
+        reel.status = "failed"
+        reel.error_message = "Instagram account or OAuth token not found."
+        await db.commit()
+        return reel
+
+    account, token_row = row
+    reel.status = "publishing"
+    reel.error_message = None
+    await db.commit()
+
+    client = MetaInstagramMessagingClient()
+    access_token = decrypt_token(token_row.encrypted_access_token)
+    try:
+        ig_media_id = await client.publish_reel(
+            ig_user_id=account.ig_user_id,
+            video_url=reel.video_url,
+            caption=reel.caption,
+            access_token=access_token,
+            cover_url=reel.cover_url,
+        )
+    except MetaAPIError as exc:
+        reel.status = "failed"
+        reel.error_message = str(exc)
+        await db.commit()
+        return reel
+
+    reel.status = "published"
+    reel.ig_media_id = ig_media_id
+    reel.published_at = datetime.now(UTC)
+
+    auto_cfg = dict(reel.auto_dm_config or {})
+    if auto_cfg.get("enabled"):
+        raw_kws = auto_cfg.get("keywords")
+        keywords = (
+            [str(k).strip() for k in raw_kws if str(k).strip()]
+            if isinstance(raw_kws, list)
+            else []
+        )
+        rule = AutomationRule(
+            workspace_id=reel.workspace_id,
+            instagram_account_id=reel.instagram_account_id,
+            name=f"Reel Auto-DM ({', '.join(keywords) or 'Any'})",
+            trigger_type="comment_received",
+            conditions={
+                "channel": "comment_thread",
+                "media_id": ig_media_id,
+                "keywords": keywords,
+            },
+            actions={
+                "public_comment_reply": auto_cfg.get("comment_reply") or "Sent to your DM!",
+                "private_reply_dm": auto_cfg.get("dm_text") or "Here are the details!",
+                "button_title": auto_cfg.get("button_title"),
+                "link_url": auto_cfg.get("link_url"),
+            },
+            is_enabled=True,
+        )
+        db.add(rule)
+        await db.flush()
+        reel.automation_rule_id = rule.id
+
+    await db.commit()
+    await db.refresh(reel)
+    return reel
+
+
+@router.post("/upload")
+async def upload_reel_video(
+    request: Request,
+    file: UploadFile = File(...),
+    caller: WorkspaceMember = Depends(require_workspace_role("owner", "admin", "operator")),
+) -> dict[str, str]:
+    """Upload a Reel MP4/MOV and return a public HTTPS URL for Meta Graph API."""
+    ext = Path(file.filename or "reel.mp4").suffix.lower()
+    if ext not in (".mp4", ".mov"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only .mp4 or .mov video files are supported for Reels.",
+        )
+
+    data = await file.read()
+    if len(data) > MAX_VIDEO_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Video must be 60 MB or smaller.",
+        )
+
+    REELS_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+    safe_name = f"{uuid.uuid4().hex}{ext}"
+    (REELS_MEDIA_DIR / safe_name).write_bytes(data)
+
+    base_url = str(request.base_url).rstrip("/")
+    if request.headers.get("x-forwarded-proto") == "https" and base_url.startswith("http://"):
+        base_url = "https://" + base_url[len("http://") :]
+    return {"video_url": f"{base_url}/api/v1/reels/media/{safe_name}", "filename": safe_name}
+
+
+@router.get("/media/{filename}")
+async def serve_reel_media(filename: str) -> FileResponse:
+    """Publicly serve uploaded Reel media so Meta servers can ingest video_url."""
+    if not re.fullmatch(r"[a-f0-9]{32}\.(mp4|mov)", filename):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid media name")
+    file_path = REELS_MEDIA_DIR / filename
+    if not file_path.exists():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media file not found")
+    media_type = "video/mp4" if filename.endswith(".mp4") else "video/quicktime"
+    return FileResponse(path=file_path, media_type=media_type)
+
+
+@router.post("/ai-compose")
+async def ai_compose_reel(
+    payload: ReelAiComposeRequest,
+    caller: WorkspaceMember = Depends(require_workspace_role("owner", "admin", "operator")),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Generate 3 viral hooks, caption with Comment-CTA, hashtags, and best IST post time."""
+    row = (
+        await db.execute(
+            select(InstagramAccount, Agent)
+            .join(Agent, Agent.instagram_account_id == InstagramAccount.id)
+            .where(
+                InstagramAccount.id == payload.instagram_account_id,
+                InstagramAccount.workspace_id == caller.workspace_id,
+            )
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
+
+    account, agent = row
+    recent_msgs = (
+        await db.scalars(
+            select(Message.created_at)
+            .where(
+                Message.instagram_account_id == account.id,
+                Message.sender_type == "customer",
+            )
+            .order_by(Message.created_at.desc())
+            .limit(200)
+        )
+    ).all()
+
+    hour_buckets = [0] * 8
+    bucket_hours = [0, 3, 6, 9, 12, 15, 18, 21]
+    bucket_labels = ["12:00 AM", "3:00 AM", "6:00 AM", "9:00 AM", "12:00 PM", "3:00 PM", "6:00 PM", "9:00 PM"]
+    for dt in recent_msgs:
+        ist_hr = (dt + timedelta(hours=5, minutes=30)).hour
+        hour_buckets[ist_hr // 3] += 1
+    peak_idx = max(range(8), key=lambda i: hour_buckets[i]) if recent_msgs else 6
+    peak_hour_ist = bucket_hours[peak_idx]
+    best_time_label = f"{bucket_labels[peak_idx]} IST"
+
+    now_ist = datetime.now(UTC) + timedelta(hours=5, minutes=30)
+    target_ist = now_ist.replace(hour=peak_hour_ist, minute=0, second=0, microsecond=0)
+    if target_ist <= now_ist + timedelta(minutes=15):
+        target_ist = target_ist + timedelta(days=1)
+    best_utc_iso = (target_ist - timedelta(hours=5, minutes=30)).replace(tzinfo=UTC).isoformat()
+
+    kw = (payload.auto_dm_keyword or "LINK").strip()
+    llm = get_chat_model(agent.llm_provider, agent.llm_model, temperature=0.6)
+    prompt = (
+        f"Account: @{account.ig_username}\n"
+        f"Playbook:\n{agent.system_instructions[:1200]}\n\n"
+        f"Reel Topic: {payload.topic}\n"
+        f"Comment-to-DM Trigger Keyword: {kw}\n\n"
+        "Return strict JSON with keys:\n"
+        '- "hooks": array of 3 punchy 1-line opening hooks for the first 3 seconds\n'
+        '- "caption": engaging Instagram Reel caption ending with a clear CTA telling viewers to comment '
+        f'"{kw}" to get the link/details in DM\n'
+        '- "hashtags": string of 6-8 relevant hashtags\n'
+        "Return ONLY valid JSON."
+    )
+    resp = await llm.ainvoke(
+        [
+            SystemMessage(content="You are an expert Instagram Reels growth strategist."),
+            HumanMessage(content=prompt),
+        ]
+    )
+    raw = str(resp.content).strip()
+    if raw.startswith("```"):
+        raw = raw.strip("`")
+        if raw.startswith("json"):
+            raw = raw[4:].strip()
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        parsed = {
+            "hooks": [
+                f"Stop scrolling if you want {payload.topic}!",
+                f"Nobody tells you this about {payload.topic}...",
+                f"Here's how we do {payload.topic} in 30 seconds:",
+            ],
+            "caption": f"{payload.topic}\n\nComment \"{kw}\" below and I'll DM you everything directly! 👇",
+            "hashtags": "#reels #instagram #creator #growth #aitools",
+        }
+
+    return {
+        "hooks": parsed.get("hooks", []),
+        "caption": parsed.get("caption", ""),
+        "hashtags": parsed.get("hashtags", ""),
+        "best_time_label": best_time_label,
+        "best_scheduled_at": best_utc_iso,
+    }
+
+
+@router.get("", response_model=list[ReelResponse])
+async def list_reels(
+    account_id: uuid.UUID | None = Query(default=None),
+    caller: WorkspaceMember = Depends(require_workspace_role("owner", "admin", "operator", "viewer")),
+    db: AsyncSession = Depends(get_db),
+) -> list[ReelResponse]:
+    """List scheduled and published Reels in the workspace."""
+    await ensure_reels_table(db)
+    stmt = (
+        select(ScheduledReel, InstagramAccount.ig_username)
+        .join(InstagramAccount, InstagramAccount.id == ScheduledReel.instagram_account_id)
+        .where(ScheduledReel.workspace_id == caller.workspace_id)
+    )
+    if account_id is not None:
+        stmt = stmt.where(ScheduledReel.instagram_account_id == account_id)
+
+    rows = (await db.execute(stmt.order_by(ScheduledReel.created_at.desc()).limit(50))).all()
+    return [_to_response(reel, ig_username) for reel, ig_username in rows]
+
+
+@router.post("", response_model=ReelResponse, status_code=status.HTTP_201_CREATED)
+async def create_reel(
+    payload: ReelCreateRequest,
+    caller: WorkspaceMember = Depends(require_workspace_role("owner", "admin", "operator")),
+    db: AsyncSession = Depends(get_db),
+) -> ReelResponse:
+    """Create a scheduled Reel or publish it immediately with optional Auto-DM binding."""
+    await ensure_reels_table(db)
+    account = await db.scalar(
+        select(InstagramAccount).where(
+            InstagramAccount.id == payload.instagram_account_id,
+            InstagramAccount.workspace_id == caller.workspace_id,
+        )
+    )
+    if account is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
+
+    reel = ScheduledReel(
+        workspace_id=caller.workspace_id,
+        instagram_account_id=account.id,
+        video_url=payload.video_url.strip(),
+        cover_url=payload.cover_url.strip() if payload.cover_url else None,
+        caption=payload.caption,
+        status="scheduled",
+        scheduled_at=payload.scheduled_at or datetime.now(UTC),
+        auto_dm_config=payload.auto_dm.model_dump(),
+    )
+    db.add(reel)
+    await db.commit()
+    await db.refresh(reel)
+
+    if payload.publish_now:
+        reel = await execute_reel_publish(db, reel)
+
+    return _to_response(reel, account.ig_username)
+
+
+@router.post("/{reel_id}/publish", response_model=ReelResponse)
+async def publish_reel_now(
+    reel_id: uuid.UUID,
+    caller: WorkspaceMember = Depends(require_workspace_role("owner", "admin", "operator")),
+    db: AsyncSession = Depends(get_db),
+) -> ReelResponse:
+    """Immediately publish a scheduled or failed Reel."""
+    await ensure_reels_table(db)
+    row = (
+        await db.execute(
+            select(ScheduledReel, InstagramAccount.ig_username)
+            .join(InstagramAccount, InstagramAccount.id == ScheduledReel.instagram_account_id)
+            .where(ScheduledReel.id == reel_id, ScheduledReel.workspace_id == caller.workspace_id)
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reel not found")
+
+    reel, ig_username = row
+    reel = await execute_reel_publish(db, reel)
+    return _to_response(reel, ig_username)
+
+
+@router.delete("/{reel_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_reel(
+    reel_id: uuid.UUID,
+    caller: WorkspaceMember = Depends(require_workspace_role("owner", "admin", "operator")),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Delete a scheduled or failed Reel."""
+    await ensure_reels_table(db)
+    reel = await db.scalar(
+        select(ScheduledReel).where(
+            ScheduledReel.id == reel_id,
+            ScheduledReel.workspace_id == caller.workspace_id,
+        )
+    )
+    if reel is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reel not found")
+    await db.delete(reel)
+    await db.commit()

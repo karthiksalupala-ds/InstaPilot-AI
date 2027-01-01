@@ -8,6 +8,7 @@ import {
   Bell,
   Bot,
   ChevronDown,
+  Film,
   Inbox,
   Instagram,
   LayoutDashboard,
@@ -34,6 +35,7 @@ interface SidebarAccount {
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: LayoutDashboard },
   { href: "/accounts", label: "Instagram Profiles", icon: Instagram },
+  { href: "/reels", label: "Reels Studio", icon: Film },
   { href: "/inbox", label: "Unified Inbox", icon: Inbox },
   { href: "/leads", label: "Contacts & CRM", icon: UserCheck },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
