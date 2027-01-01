@@ -56,7 +56,7 @@ export default function LogsPage() {
                 <tr key={log.id}>
                   <td className="px-4 py-3 text-xs text-zinc-500">{new Date(log.created_at).toLocaleString()}</td>
                   <td className="px-4 py-3 font-medium text-zinc-900">{log.intent ?? "—"}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-indigo-600">
+                  <td className="px-4 py-3 font-mono text-xs text-rose-600">
                     {log.tools_called.map((t) => t.name).join(", ") || "none"}
                   </td>
                   <td className="px-4 py-3 text-xs font-semibold uppercase text-zinc-700">{log.final_action}</td>

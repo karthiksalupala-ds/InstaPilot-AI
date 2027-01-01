@@ -12,7 +12,7 @@ export default function DataDeletionPage() {
         </p>
         <p>
           To request manual deletion of all workspace data, email{" "}
-          <a href="mailto:karthiksalupala@gmail.com" className="font-semibold text-indigo-600 underline">
+          <a href="mailto:karthiksalupala@gmail.com" className="font-semibold text-rose-600 underline">
             karthiksalupala@gmail.com
           </a>{" "}
           with your workspace email or Instagram handle, and all records will be permanently deleted

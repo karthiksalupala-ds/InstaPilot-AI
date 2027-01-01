@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
         <h2 className="text-base font-bold text-zinc-950 pt-2">Contact</h2>
         <p>
           For privacy inquiries, contact:{" "}
-          <a href="mailto:karthiksalupala@gmail.com" className="font-semibold text-indigo-600 underline">
+          <a href="mailto:karthiksalupala@gmail.com" className="font-semibold text-rose-600 underline">
             karthiksalupala@gmail.com
           </a>
         </p>

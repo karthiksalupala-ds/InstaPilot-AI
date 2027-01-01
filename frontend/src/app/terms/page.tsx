@@ -19,7 +19,7 @@ export default function TermsPage() {
         </p>
         <p>
           Contact:{" "}
-          <a href="mailto:karthiksalupala@gmail.com" className="font-semibold text-indigo-600 underline">
+          <a href="mailto:karthiksalupala@gmail.com" className="font-semibold text-rose-600 underline">
             karthiksalupala@gmail.com
           </a>
         </p>

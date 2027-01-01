@@ -354,7 +354,7 @@ export default function AutomationPage() {
             type="button"
             disabled={saving || !accountId}
             onClick={startAutomation}
-            className="inline-flex items-center gap-2 rounded-full bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-full bg-rose-600 px-5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5 fill-zinc-950" />
             {saving ? "Saving..." : editingRuleId ? "Update Automation" : "Start Automation"}
@@ -435,7 +435,7 @@ export default function AutomationPage() {
                   }}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                     allMediaMode
-                      ? "bg-indigo-600 text-white shadow-xs"
+                      ? "bg-rose-600 text-white shadow-xs"
                       : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
                   }`}
                 >
@@ -507,7 +507,7 @@ export default function AutomationPage() {
                           }}
                           className={`group relative aspect-[9/14] cursor-pointer overflow-hidden rounded-2xl bg-zinc-950 text-left transition-all ${
                             active
-                              ? "ring-4 ring-indigo-500 scale-[0.99]"
+                              ? "ring-4 ring-rose-500 scale-[0.99]"
                               : "border border-zinc-200 hover:scale-[1.01] hover:shadow-md"
                           }`}
                         >
@@ -527,7 +527,7 @@ export default function AutomationPage() {
                               <span
                                 className={`absolute left-2.5 top-2.5 rounded-full px-2 py-0.5 text-[10px] font-bold shadow ${
                                   existingRule.is_enabled
-                                    ? "bg-indigo-600 text-white"
+                                    ? "bg-rose-600 text-white"
                                     : "bg-zinc-800/85 text-zinc-300"
                                 }`}
                               >
@@ -592,7 +592,7 @@ export default function AutomationPage() {
 
                 <div className="my-3.5 space-y-2.5 min-h-[210px] px-1">
                   <div className="flex justify-end">
-                    <span className="rounded-2xl bg-indigo-600 px-3 py-1.5 text-xs font-medium uppercase">
+                    <span className="rounded-2xl bg-rose-600 px-3 py-1.5 text-xs font-medium uppercase">
                       {keywords[0] || "LINK"}
                     </span>
                   </div>
@@ -602,7 +602,7 @@ export default function AutomationPage() {
                     <div className="rounded-2xl bg-zinc-800 px-3 py-2 text-xs text-zinc-100 leading-relaxed space-y-1.5">
                       <div>{replyText || "Set up a message..."}</div>
                       {linkUrl.trim() && (
-                        <div className="rounded-lg bg-zinc-900/90 px-2.5 py-1 text-[11px] font-medium text-indigo-400 truncate">
+                        <div className="rounded-lg bg-zinc-900/90 px-2.5 py-1 text-[11px] font-medium text-rose-400 truncate">
                           {linkUrl.trim()}
                         </div>
                       )}
@@ -748,7 +748,7 @@ export default function AutomationPage() {
                         onClick={() => toggleRuleEnabled(r)}
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                           r.is_enabled
-                            ? "bg-indigo-600 text-white"
+                            ? "bg-rose-600 text-white"
                             : "bg-zinc-200 text-zinc-600"
                         }`}
                       >

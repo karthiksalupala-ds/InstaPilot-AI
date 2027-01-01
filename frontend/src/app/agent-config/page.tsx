@@ -164,7 +164,7 @@ export default function AgentConfigPage() {
                   <button
                     type="button"
                     onClick={saveConfig}
-                    className="rounded-full bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                    className="rounded-full bg-rose-600 px-5 py-2 text-sm font-semibold text-white hover:bg-rose-700"
                   >
                     Save Configuration
                   </button>
@@ -182,12 +182,12 @@ export default function AgentConfigPage() {
               <span className="text-xs font-semibold">
                 {activeAccount ? `@${activeAccount.ig_username}` : "@sandbox"}
               </span>
-              <span className="text-[10px] text-indigo-400">Sandbox</span>
+              <span className="text-[10px] text-rose-400">Sandbox</span>
             </div>
 
             <div className="my-4 space-y-3 min-h-[220px] px-1">
               <div className="flex justify-end">
-                <div className="rounded-2xl bg-indigo-600 px-3 py-1.5 text-xs text-white max-w-[85%]">
+                <div className="rounded-2xl bg-rose-600 px-3 py-1.5 text-xs text-white max-w-[85%]">
                   {lastPrompt}
                 </div>
               </div>
