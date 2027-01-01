@@ -113,7 +113,7 @@ export default function ReelsStudioPage() {
     const auth = getStoredAuth();
     if (!auth || !accountId) return false;
     const fn = filenameOverride !== undefined ? filenameOverride : uploadedFilename;
-    if (!fn && !topic.trim()) return false;
+    if (!fn && !topic.trim() && !caption.trim()) return false;
     setAiLoading(true);
     setError(null);
     try {
@@ -130,7 +130,7 @@ export default function ReelsStudioPage() {
         method: "POST",
         body: JSON.stringify({
           instagram_account_id: accountId,
-          topic: topic.trim(),
+          topic: topic.trim() || caption.trim().slice(0, 300),
           filename: fn,
           auto_dm_keyword: autoDmEnabled ? dmKeywords.split(",")[0]?.trim() || "LINK" : null,
         }),
@@ -283,7 +283,7 @@ export default function ReelsStudioPage() {
   const activeUsername = accounts.find((a) => a.id === accountId)?.ig_username || "your_account";
 
   return (
-    <div className="space-y-6 max-w-6xl">
+    <div className="space-y-6 max-w-6xl pb-24">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Reels Studio</h1>
@@ -396,7 +396,7 @@ export default function ReelsStudioPage() {
                 <button
                   type="button"
                   onClick={() => void runAiCompose()}
-                  disabled={aiLoading || (!uploadedFilename && !topic.trim())}
+                  disabled={aiLoading || (!uploadedFilename && !topic.trim() && !caption.trim())}
                   className="inline-flex items-center gap-1 rounded-full bg-zinc-950 px-3.5 py-1 text-[11px] font-semibold text-white hover:bg-zinc-800 disabled:opacity-40"
                 >
                   {aiLoading && <Loader2 className="h-3 w-3 animate-spin" />}

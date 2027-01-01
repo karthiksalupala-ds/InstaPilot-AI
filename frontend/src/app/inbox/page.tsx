@@ -91,6 +91,7 @@ export default function InboxPage() {
   const [error, setError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const activeIdRef = useRef<string | null>(null);
+  const scopeMountedRef = useRef(false);
 
   useEffect(() => {
     activeIdRef.current = active?.id ?? null;
@@ -189,6 +190,10 @@ export default function InboxPage() {
   }, []);
 
   useEffect(() => {
+    if (!scopeMountedRef.current) {
+      scopeMountedRef.current = true;
+      return;
+    }
     void loadList(activeId, scope, true).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope]);
@@ -317,7 +322,7 @@ export default function InboxPage() {
   });
 
   return (
-    <div className="space-y-4 max-w-6xl">
+    <div className="space-y-4 max-w-6xl pb-24">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Instagram Direct Inbox</h1>
@@ -461,7 +466,10 @@ export default function InboxPage() {
                       </div>
                       <div className={`truncate text-[11px] mt-0.5 ${isUnread ? "font-semibold text-zinc-900" : "text-zinc-500"}`}>
                         {c.last_message_sender && c.last_message_sender !== "customer" ? "You: " : ""}
-                        {c.last_message_preview || `${c.channel === "dm" ? "Direct Message" : "Comment Thread"}`}
+                        {(c.last_message_preview || "")
+                          .replace(/\*\*/g, "")
+                          .replace(/^\[\]$/, "AI reply") ||
+                          `${c.channel === "dm" ? "Direct Message" : "Comment Thread"}`}
                       </div>
                       <div className="flex items-center gap-1.5 mt-1 text-[10px] text-zinc-400">
                         <span>@{c.ig_username}</span>
@@ -519,7 +527,9 @@ export default function InboxPage() {
               </div>
 
               <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-zinc-50/40">
-                {active.messages.map((m) => {
+                {active.messages
+                  .filter((m) => m.content.trim() !== "[]" && m.content.trim() !== "")
+                  .map((m) => {
                   const isCustomer = m.sender_type === "customer";
                   const isAi = m.sender_type === "ai_agent";
                   const isPending = m.delivery_status === "pending_approval";
@@ -627,13 +637,17 @@ export default function InboxPage() {
                 <div className="text-xs text-zinc-500">
                   Detected Intent:{" "}
                   <span className="inline-block rounded-full bg-zinc-100 px-2 py-0.5 font-semibold text-zinc-900">
-                    {active.last_intent ?? "general"}
+                    {(active.last_intent ?? "general")
+                      .replace(/_/g, " ")
+                      .replace(/\b\w/g, (ch) => ch.toUpperCase())}
                   </span>
                 </div>
                 <div>
                   <div className="text-[11px] font-semibold uppercase text-zinc-400 mb-1">AI Summary</div>
                   <p className="text-xs text-zinc-600 whitespace-pre-wrap leading-relaxed">
-                    {active.ai_summary ?? "AI will summarize this thread automatically after replying."}
+                    {active.ai_summary
+                      ? active.ai_summary.replace(/\*\*/g, "").replace(/\[[^\]]+\]\s*/g, "").trim()
+                      : "AI will summarize this thread automatically after replying."}
                   </p>
                 </div>
               </>

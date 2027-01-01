@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Download, MessageSquare, Search, Trash2 } from "lucide-react";
+import { Download, MessageSquare, Plus, Search, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { getActiveAccountId, onActiveAccountChange } from "@/lib/active-account";
 import { getStoredAuth } from "@/lib/auth";
@@ -37,6 +37,11 @@ export default function LeadsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [convs, setConvs] = useState<Array<{ id: string; instagram_account_id: string; customer_username: string | null; customer_ig_id: string }>>([]);
+  const [selectedConvId, setSelectedConvId] = useState("");
+  const [newInterest, setNewInterest] = useState("product_inquiry");
+  const [newNotes, setNewNotes] = useState("");
 
   async function loadLeads(accId = activeId, curScope = scope) {
     const auth = getStoredAuth();
@@ -84,6 +89,42 @@ export default function LeadsPage() {
     const auth = getStoredAuth();
     if (!auth) return;
     await apiFetch(`/leads/${leadId}`, { ...auth, method: "DELETE" });
+    await loadLeads();
+  }
+
+  async function openAddContact() {
+    setShowAddModal((v) => !v);
+    const auth = getStoredAuth();
+    if (!auth) return;
+    try {
+      const list = await apiFetch<Array<{ id: string; instagram_account_id: string; customer_username: string | null; customer_ig_id: string }>>("/inbox/conversations", auth);
+      setConvs(list);
+      if (list.length > 0 && !selectedConvId) setSelectedConvId(list[0].id);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function submitNewLead(e: React.FormEvent) {
+    e.preventDefault();
+    const auth = getStoredAuth();
+    const chosen = convs.find((c) => c.id === selectedConvId);
+    if (!auth || !chosen) return;
+    const detail = await apiFetch<{ customer: { id: string } }>(`/inbox/conversations/${chosen.id}`, auth);
+    await apiFetch("/leads", {
+      ...auth,
+      method: "POST",
+      body: JSON.stringify({
+        instagram_account_id: chosen.instagram_account_id,
+        customer_id: detail.customer.id,
+        conversation_id: chosen.id,
+        status: "new",
+        interest_category: newInterest,
+        notes: newNotes.trim() || null,
+      }),
+    });
+    setShowAddModal(false);
+    setNewNotes("");
     await loadLeads();
   }
 
@@ -147,14 +188,71 @@ export default function LeadsPage() {
           </div>
           <button
             type="button"
+            onClick={() => void openAddContact()}
+            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-4 py-2 text-xs font-bold text-white hover:bg-zinc-800"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Contact
+          </button>
+          <button
+            type="button"
             onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-4 py-2 text-xs font-bold text-white hover:brightness-95"
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-4 py-2 text-xs font-bold text-zinc-900 hover:bg-zinc-50"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV
           </button>
         </div>
       </div>
+
+      {showAddModal && (
+        <form onSubmit={submitNewLead} className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs grid gap-3 sm:grid-cols-4 items-end">
+          <div>
+            <label className="text-[11px] font-semibold text-zinc-600">Instagram Contact</label>
+            <select
+              value={selectedConvId}
+              onChange={(e) => setSelectedConvId(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
+            >
+              {convs.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.customer_username ? `@${c.customer_username}` : `IG User · ${c.customer_ig_id.slice(-4)}`}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-zinc-600">Interest</label>
+            <select
+              value={newInterest}
+              onChange={(e) => setNewInterest(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
+            >
+              <option value="product_inquiry">Product Inquiry</option>
+              <option value="pricing_question">Pricing Question</option>
+              <option value="booking_request">Booking Request</option>
+              <option value="collaboration">Collaboration</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-zinc-600">Notes</label>
+            <input
+              type="text"
+              value={newNotes}
+              onChange={(e) => setNewNotes(e.target.value)}
+              placeholder="e.g. Interested in monthly pack"
+              className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={!selectedConvId}
+            className="rounded-full bg-zinc-950 px-4 py-2 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-40"
+          >
+            Save Contact
+          </button>
+        </form>
+      )}
 
       {/* KPI Strip */}
       <div className="grid gap-3 sm:grid-cols-3">
@@ -231,7 +329,9 @@ export default function LeadsPage() {
                   </td>
                   <td className="p-3.5">
                     <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-medium text-zinc-700">
-                      {lead.interest_category || "general"}
+                      {(lead.interest_category || "general")
+                        .replace(/_/g, " ")
+                        .replace(/\b\w/g, (ch) => ch.toUpperCase())}
                     </span>
                   </td>
                   <td className="p-3.5">
@@ -276,7 +376,13 @@ export default function LeadsPage() {
                         className="text-left text-xs text-zinc-600 hover:text-zinc-950 line-clamp-2"
                         title="Click to edit note"
                       >
-                        {lead.notes || "Click to add note..."}
+                        {lead.notes
+                          ? lead.notes
+                              .replace(/\*\*/g, "")
+                              .replace(/\[[^\]]+\]\s*/g, "")
+                              .replace(/^\(?(sent|escalated)\)?:\s*/i, "")
+                              .trim()
+                          : "Click to add note..."}
                       </button>
                     )}
                   </td>

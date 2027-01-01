@@ -146,20 +146,31 @@ export default function AnalyticsPage() {
   }
 
   useEffect(() => {
-    const id = getActiveAccountId();
-    setActiveId(id);
-    void loadAnalytics(id, scope);
-    return onActiveAccountChange((newId) => {
-      setActiveId(newId);
-      void loadAnalytics(newId, scope);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    let cancelled = false;
+    const id = activeId || getActiveAccountId();
+    if (id && id !== activeId) setActiveId(id);
 
-  useEffect(() => {
-    void loadAnalytics(activeId, scope);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope]);
+    const auth = getStoredAuth();
+    if (auth) {
+      const qs = scope === "active" && id ? `?account_id=${id}` : "";
+      setLoading(true);
+      Promise.all([
+        apiFetch<OverviewKPIs>(`/analytics/overview${qs}`, auth).then((d) => !cancelled && setData(d)).catch(() => undefined),
+        apiFetch<IntentRadarData>(`/analytics/intent-radar${qs}`, auth).then((d) => !cancelled && setRadar(d)).catch(() => undefined),
+        apiFetch<InsightsDashboardData>(`/analytics/insights-dashboard${qs}`, auth).then((d) => !cancelled && setInsights(d)).catch(() => undefined),
+      ]).finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    }
+
+    const unsub = onActiveAccountChange((newId) => {
+      setActiveId(newId);
+    });
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [activeId, scope]);
 
   const dailyMax = Math.max(
     1,
@@ -168,7 +179,9 @@ export default function AnalyticsPage() {
   const hourMax = Math.max(1, ...(insights?.hourly_activity.map((h) => h.count) || [1]));
 
   const intentPie = (radar?.intents || []).map((i) => ({
-    label: i.intent.replace(/_/g, " "),
+    label: i.intent
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (ch) => ch.toUpperCase()),
     value: i.count,
   }));
 
@@ -259,7 +272,7 @@ export default function AnalyticsPage() {
                   <span className="h-2.5 w-2.5 rounded-sm bg-zinc-950" /> Follower
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-zinc-950" /> AI Reply
+                  <span className="h-2.5 w-2.5 rounded-sm bg-rose-500" /> AI Reply
                 </span>
               </div>
             </div>
@@ -277,7 +290,7 @@ export default function AnalyticsPage() {
                       />
                       <div
                         title={`${d.date}: ${d.ai} AI replies`}
-                        className="w-2 rounded-t bg-zinc-950 transition-all"
+                        className="w-2 rounded-t bg-rose-500 transition-all"
                         style={{ height: `${Math.max(aiH, d.ai > 0 ? 8 : 2)}%` }}
                       />
                     </div>
@@ -373,7 +386,7 @@ export default function AnalyticsPage() {
 
         {/* Right: 2 SVG Donut / Pie Charts */}
         <div className="lg:col-span-5 space-y-6">
-          <DonutChart title="Follower Intent Mix (Pie Chart)" items={intentPie} />
+          <DonutChart title="Follower Intent Mix" items={intentPie} />
           <DonutChart
             title="Channel Split (DMs vs. Comments)"
             items={insights?.channel_split || []}
