@@ -4,11 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Activity,
   BarChart3,
   Bell,
-  BookOpen,
-  Bot,
   ChevronDown,
   Inbox,
   Instagram,
@@ -16,27 +13,18 @@ import {
   LogOut,
   Plus,
   Settings,
-  Sliders,
   UserCheck,
-  Users,
-  Workflow,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { clearAuthSession, getStoredAuth, UserMe } from "@/lib/auth";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: LayoutDashboard },
-  { href: "/accounts", label: "Instagram Accounts", icon: Instagram },
-  { href: "/automation", label: "Automations", icon: Workflow },
+  { href: "/accounts", label: "Instagram Profiles", icon: Instagram },
   { href: "/inbox", label: "Unified Inbox", icon: Inbox },
-  { href: "/agents", label: "AI Agents", icon: Bot },
-  { href: "/agent-config", label: "Agent Config", icon: Sliders },
-  { href: "/knowledge", label: "Knowledge Base", icon: BookOpen },
   { href: "/leads", label: "Contacts & CRM", icon: UserCheck },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
-  { href: "/logs", label: "Activity Logs", icon: Activity },
   { href: "/settings", label: "Workspace Settings", icon: Settings },
-  { href: "/users", label: "User Management", icon: Users },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {

@@ -82,14 +82,18 @@ async def evaluate_automation_rules(
             private_dm_text = actions.get("private_reply_dm")
             if isinstance(private_dm_text, str) and private_dm_text.strip():
                 link_url = actions.get("link_url")
-                full_dm = private_dm_text.strip()
-                if isinstance(link_url, str) and link_url.strip() and link_url.strip() not in full_dm:
-                    full_dm = f"{full_dm}\n\n{link_url.strip()}"
+                button_title = actions.get("button_title")
+                btn_url = link_url.strip() if isinstance(link_url, str) and link_url.strip() else None
+                btn_title = button_title.strip() if isinstance(button_title, str) and button_title.strip() else None
+                base_dm = private_dm_text.strip()
+                saved_dm = f"{base_dm}\n\n{btn_url}" if btn_url and btn_url not in base_dm else base_dm
                 await messaging_client.send_private_reply(
                     ig_user_id=account.ig_user_id,
                     comment_id=comment_id,
-                    text=full_dm,
+                    text=base_dm,
                     access_token=access_token,
+                    button_title=btn_title,
+                    button_url=btn_url,
                 )
                 db.add(
                     Message(
@@ -98,7 +102,7 @@ async def evaluate_automation_rules(
                         conversation_id=conversation.id,
                         sender_type="ai_agent",
                         message_type="text",
-                        content=full_dm,
+                        content=saved_dm,
                         delivery_status="sent",
                         metadata_json={"rule_id": str(rule.id)},
                     )
@@ -109,14 +113,18 @@ async def evaluate_automation_rules(
             auto_dm_text = actions.get("auto_reply_dm")
             if isinstance(auto_dm_text, str) and auto_dm_text.strip():
                 link_url = actions.get("link_url")
-                full_dm = auto_dm_text.strip()
-                if isinstance(link_url, str) and link_url.strip() and link_url.strip() not in full_dm:
-                    full_dm = f"{full_dm}\n\n{link_url.strip()}"
+                button_title = actions.get("button_title")
+                btn_url = link_url.strip() if isinstance(link_url, str) and link_url.strip() else None
+                btn_title = button_title.strip() if isinstance(button_title, str) and button_title.strip() else None
+                base_dm = auto_dm_text.strip()
+                saved_dm = f"{base_dm}\n\n{btn_url}" if btn_url and btn_url not in base_dm else base_dm
                 await messaging_client.send_dm(
                     ig_user_id=account.ig_user_id,
                     recipient_igsid=customer.ig_scoped_user_id,
-                    text=full_dm,
+                    text=base_dm,
                     access_token=access_token,
+                    button_title=btn_title,
+                    button_url=btn_url,
                 )
                 db.add(
                     Message(
@@ -125,7 +133,7 @@ async def evaluate_automation_rules(
                         conversation_id=conversation.id,
                         sender_type="ai_agent",
                         message_type="text",
-                        content=full_dm,
+                        content=saved_dm,
                         delivery_status="sent",
                         metadata_json={"rule_id": str(rule.id)},
                     )

@@ -185,7 +185,7 @@ export default function OverviewPage() {
                       {item.caption || "No caption"}
                     </p>
                     <Link
-                      href={`/automation?accountId=${feedAccountId}&mediaId=${item.id}`}
+                      href={`/accounts/${feedAccountId}?tab=comments&mediaId=${item.id}`}
                       className="block w-full rounded-full bg-white py-2 text-center text-xs font-bold text-zinc-950 transition hover:bg-[#c8ff00]"
                     >
                       Set up Automation
@@ -240,16 +240,16 @@ export default function OverviewPage() {
 
                 <div className="flex gap-2">
                   <Link
-                    href="/automation"
+                    href={`/accounts/${acc.id}`}
                     className="flex-1 rounded-full bg-zinc-950 py-2 text-center text-xs font-semibold text-white transition hover:bg-zinc-800"
                   >
-                    Set up Automation
+                    Open Account Hub
                   </Link>
                   <Link
-                    href="/agent-config"
+                    href={`/accounts/${acc.id}?tab=dm`}
                     className="rounded-full border border-zinc-200 px-3.5 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
                   >
-                    Sandbox
+                    DM & AI
                   </Link>
                 </div>
               </div>
