@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarClock,
+  Camera,
   CheckCircle2,
   Film,
   Loader2,
   Play,
   Send,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
@@ -27,6 +29,7 @@ interface ReelRow {
   instagram_account_id: string;
   ig_username: string;
   video_url: string;
+  cover_url?: string | null;
   caption: string;
   status: string;
   scheduled_at?: string | null;
@@ -35,6 +38,8 @@ interface ReelRow {
   auto_dm_config?: {
     enabled?: boolean;
     keywords?: string[];
+    share_to_feed?: boolean;
+    series_name?: string;
   };
   automation_rule_id?: string | null;
   dms_triggered?: number;
@@ -46,15 +51,34 @@ const DM_QUICK_PRESETS = [
   { label: "Send Preset", kw: "PRESET", reply: "Check your DMs! 🎬", dm: "Here is the preset pack you requested:", btn: "Download Preset" },
 ];
 
+const DEFAULT_ANTI_SPAM_VARIANTS = [
+  "Sent to your DM! 👇",
+  "Just DMed you the details! ✨",
+  "Check your inbox! 🙌",
+  "Dropped it in your DMs! 🚀",
+  "Sent! Let me know if you need help 😊",
+];
+
 export default function ReelsStudioPage() {
   const [accounts, setAccounts] = useState<IgAccount[]>([]);
   const [accountId, setAccountId] = useState("");
   const [reels, setReels] = useState<ReelRow[]>([]);
 
   const [videoUrl, setVideoUrl] = useState("");
+  const [coverUrl, setCoverUrl] = useState("");
+  const [capturingCover, setCapturingCover] = useState(false);
   const [uploadedFilename, setUploadedFilename] = useState<string | null>(null);
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [uploading, setUploading] = useState(false);
+
+  // Pre-flight video metadata check
+  const [videoMeta, setVideoMeta] = useState<{
+    width: number;
+    height: number;
+    durationSec: number;
+    isVertical: boolean;
+  } | null>(null);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const [topic, setTopic] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
@@ -66,10 +90,15 @@ export default function ReelsStudioPage() {
   const [bestTimeIso, setBestTimeIso] = useState<string | null>(null);
   const [scheduledAt, setScheduledAt] = useState("");
 
-  // Optional 1-Step Auto-DM (collapsed by default)
+  // Distribution & Series
+  const [shareToFeed, setShareToFeed] = useState(true);
+  const [seriesName, setSeriesName] = useState("");
+
+  // Optional 1-Step Auto-DM + Anti-Spam
   const [autoDmEnabled, setAutoDmEnabled] = useState(false);
   const [dmKeywords, setDmKeywords] = useState("LINK");
   const [commentReply, setCommentReply] = useState("Sent to your DM! 👇");
+  const [antiSpamEnabled, setAntiSpamEnabled] = useState(true);
   const [dmText, setDmText] = useState("Here is the link you asked for:");
   const [buttonTitle, setButtonTitle] = useState("Open Link");
   const [linkUrl, setLinkUrl] = useState("");
@@ -156,6 +185,8 @@ export default function ReelsStudioPage() {
     if (!auth) return;
     setUploading(true);
     setError(null);
+    setVideoMeta(null);
+    setCoverUrl("");
     setStatusMsg("Uploading video...");
     try {
       const form = new FormData();
@@ -182,6 +213,55 @@ export default function ReelsStudioPage() {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function captureCurrentFrameAsCover() {
+    const vid = previewVideoRef.current;
+    const auth = getStoredAuth();
+    if (!vid || !auth || capturingCover) return;
+    setCapturingCover(true);
+    setError(null);
+    try {
+      const w = vid.videoWidth || 720;
+      const h = vid.videoHeight || 1280;
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas unsupported");
+      ctx.drawImage(vid, 0, 0, w, h);
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/jpeg", 0.9)
+      );
+      if (!blob) throw new Error("Could not capture frame");
+
+      const form = new FormData();
+      form.append("file", blob, "cover.jpg");
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+      const resp = await fetch(`${apiBase}/reels/upload-cover`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${auth.accessToken}`,
+          "X-Workspace-Id": auth.workspaceId,
+        },
+        body: form,
+      });
+      const data = (await resp.json()) as { cover_url?: string; detail?: string };
+      if (!resp.ok || !data.cover_url) {
+        throw new Error(data.detail || "Cover upload failed");
+      }
+      setCoverUrl(data.cover_url);
+      setStatusMsg("Cover frame captured & attached!");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? `${err.message} (Tip: pause on a frame of your uploaded MP4)`
+          : "Cover capture failed"
+      );
+    } finally {
+      setCapturingCover(false);
     }
   }
 
@@ -213,13 +293,18 @@ export default function ReelsStudioPage() {
         body: JSON.stringify({
           instagram_account_id: accountId,
           video_url: videoUrl.trim(),
+          cover_url: coverUrl.trim() || null,
           caption,
+          share_to_feed: shareToFeed,
+          series_name: seriesName.trim() || null,
           publish_now: publishNow,
           scheduled_at: scheduledIso,
           auto_dm: {
             enabled: autoDmEnabled,
             keywords: dmKeywords.split(",").map((k) => k.trim()).filter(Boolean),
             comment_reply: commentReply,
+            anti_spam_enabled: antiSpamEnabled,
+            anti_spam_variants: DEFAULT_ANTI_SPAM_VARIANTS,
             dm_text: dmText,
             button_title: buttonTitle.trim() || null,
             link_url: linkUrl.trim() || null,
@@ -288,7 +373,7 @@ export default function ReelsStudioPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Reels Studio</h1>
           <p className="text-sm text-zinc-500">
-            Upload your Reel — AI watches it, scores retention, writes the caption &amp; auto-binds Comment-to-DM.
+            Pre-flight video check, 1-click cover frame grabber, AI Viral Score &amp; anti-spam Auto-DM funnel.
           </p>
         </div>
         <select
@@ -309,7 +394,9 @@ export default function ReelsStudioPage() {
 
       {statusMsg && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
-          {(uploading || submitting || publishingId) && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+          {(uploading || submitting || publishingId || capturingCover) && (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          )}
           <span>{statusMsg}</span>
         </div>
       )}
@@ -320,13 +407,14 @@ export default function ReelsStudioPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-12 items-start">
-        {/* Left: Zero-Friction Composer */}
+        {/* Left: Composer */}
         <div className="lg:col-span-7 space-y-4">
+          {/* 1. Upload + Pre-Flight Check */}
           <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Film className="h-4 w-4 text-zinc-950" />
-                <h2 className="text-sm font-bold text-zinc-950">1. Upload Reel</h2>
+                <h2 className="text-sm font-bold text-zinc-950">1. Upload Reel &amp; Pre-Flight Check</h2>
               </div>
               <button
                 type="button"
@@ -368,13 +456,41 @@ export default function ReelsStudioPage() {
                 onChange={(e) => {
                   setVideoUrl(e.target.value);
                   setUploadedFilename(null);
+                  setVideoMeta(null);
                 }}
                 placeholder="Paste public HTTPS .mp4 URL..."
                 className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
               />
             )}
+            {videoMeta && (
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 font-semibold text-zinc-800">
+                  {videoMeta.width}×{videoMeta.height}
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                    videoMeta.isVertical ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {videoMeta.isVertical ? "9:16 Vertical ✓" : "Non-Vertical (may crop)"}
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                    videoMeta.durationSec <= 90 ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {videoMeta.durationSec}s {videoMeta.durationSec <= 90 ? "✓" : "(>90s)"}
+                </span>
+                {coverUrl && (
+                  <span className="rounded-full bg-zinc-950 px-2.5 py-0.5 font-semibold text-white">
+                    Custom Cover ✓
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
+          {/* 2. AI Viral Score & Caption */}
           <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -432,7 +548,7 @@ export default function ReelsStudioPage() {
             )}
 
             <textarea
-              rows={5}
+              rows={4}
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               placeholder={
@@ -442,23 +558,33 @@ export default function ReelsStudioPage() {
               }
               className="w-full rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-950"
             />
-            <input
-              type="text"
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              placeholder="Optional extra hint for AI (e.g. 'promote my editing preset')..."
-              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-700"
-            />
+            <div className="grid gap-2 sm:grid-cols-3">
+              <input
+                type="text"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder="Optional AI topic hint..."
+                className="sm:col-span-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-700"
+              />
+              <input
+                type="text"
+                value={seriesName}
+                onChange={(e) => setSeriesName(e.target.value)}
+                placeholder="Series tag (e.g. AI Tips)"
+                className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs text-zinc-700"
+              />
+            </div>
           </div>
 
+          {/* 3. Auto-DM + Anti-Spam Variations */}
           <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Zap className="h-4 w-4 text-rose-500" />
                 <div>
-                  <h2 className="text-sm font-bold text-zinc-950">3. Auto-DM Commenters (Optional)</h2>
+                  <h2 className="text-sm font-bold text-zinc-950">3. Auto-DM Commenters (Anti-Spam Protected)</h2>
                   <p className="text-[11px] text-zinc-500">
-                    Automatically send a DM + link when someone comments a keyword on this Reel.
+                    Sends a DM + link on keyword comments and rotates reply variations to protect reach.
                   </p>
                 </div>
               </div>
@@ -473,7 +599,7 @@ export default function ReelsStudioPage() {
               </button>
             </div>
             {autoDmEnabled && (
-              <div className="space-y-2.5 border-t border-zinc-100 pt-3">
+              <div className="space-y-3 border-t border-zinc-100 pt-3">
                 <div className="flex flex-wrap gap-1.5">
                   {DM_QUICK_PRESETS.map((p) => (
                     <button
@@ -507,19 +633,47 @@ export default function ReelsStudioPage() {
                     className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
                   />
                 </div>
+                <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2">
+                  <div className="flex items-center gap-2 text-xs text-zinc-700">
+                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                    <span>
+                      <strong>Anti-Spam Rotation:</strong> Auto-rotates 5 natural comment replies
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAntiSpamEnabled((v) => !v)}
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                      antiSpamEnabled ? "bg-emerald-100 text-emerald-800" : "bg-zinc-200 text-zinc-600"
+                    }`}
+                  >
+                    {antiSpamEnabled ? "Active" : "Off"}
+                  </button>
+                </div>
               </div>
             )}
           </div>
 
+          {/* 4. Distribution & Publish Bar */}
           <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <CalendarClock className="h-4 w-4 text-zinc-500" />
-              <input
-                type="datetime-local"
-                value={scheduledAt}
-                onChange={(e) => setScheduledAt(e.target.value)}
-                className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs"
-              />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShareToFeed((v) => !v)}
+                className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-[11px] font-semibold text-zinc-800 hover:bg-zinc-100"
+                title="Choose whether this Reel also appears on your main Instagram profile grid"
+              >
+                {shareToFeed ? "Grid + Reels" : "Reels-Only"}
+              </button>
+              <div className="flex items-center gap-1.5">
+                <CalendarClock className="h-4 w-4 text-zinc-500" />
+                <input
+                  type="datetime-local"
+                  value={scheduledAt}
+                  onChange={(e) => setScheduledAt(e.target.value)}
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs"
+                />
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -544,10 +698,10 @@ export default function ReelsStudioPage() {
           </div>
         </div>
 
-        {/* Right: 9:16 Live Preview & Visual Queue */}
+        {/* Right: 9:16 Live Preview + Cover Frame Picker + Visual Queue */}
         <div className="lg:col-span-5 space-y-5">
-          <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs flex flex-col items-center">
-            <div className="w-full flex items-center justify-between mb-3">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs flex flex-col items-center space-y-3">
+            <div className="w-full flex items-center justify-between">
               <span className="text-xs font-bold text-zinc-950">Instagram Reel Preview</span>
               {autoDmEnabled && (
                 <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[10px] font-bold text-zinc-800">
@@ -558,11 +712,24 @@ export default function ReelsStudioPage() {
             <div className="relative w-[240px] aspect-[9/16] rounded-[28px] bg-zinc-950 overflow-hidden border-4 border-zinc-900 shadow-lg flex items-center justify-center">
               {videoUrl ? (
                 <video
+                  ref={previewVideoRef}
                   src={videoUrl}
+                  crossOrigin="anonymous"
                   controls
                   playsInline
                   muted
                   loop
+                  onLoadedMetadata={(e) => {
+                    const v = e.currentTarget;
+                    if (v.videoWidth && v.videoHeight) {
+                      setVideoMeta({
+                        width: v.videoWidth,
+                        height: v.videoHeight,
+                        durationSec: Math.round(v.duration || 0),
+                        isVertical: v.videoHeight >= v.videoWidth,
+                      });
+                    }
+                  }}
                   className="h-full w-full object-cover"
                 />
               ) : (
@@ -578,6 +745,27 @@ export default function ReelsStudioPage() {
                 </div>
               </div>
             </div>
+
+            {videoUrl && (
+              <div className="w-full flex items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={capturingCover}
+                  onClick={() => void captureCurrentFrameAsCover()}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-900 hover:bg-zinc-100 disabled:opacity-50"
+                >
+                  {capturingCover ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+                  {capturingCover ? "Capturing..." : "Capture Frame as Cover"}
+                </button>
+                {coverUrl && (
+                  <img
+                    src={coverUrl}
+                    alt="Reel cover"
+                    className="h-9 w-6 rounded object-cover border border-zinc-300 shrink-0"
+                  />
+                )}
+              </div>
+            )}
           </div>
 
           <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
@@ -591,6 +779,7 @@ export default function ReelsStudioPage() {
                     key={r.id}
                     onClick={() => {
                       setVideoUrl(r.video_url);
+                      setCoverUrl(r.cover_url || "");
                       setCaption(r.caption);
                     }}
                     className="cursor-pointer rounded-xl border border-zinc-100 bg-zinc-50 p-2.5 flex gap-3 items-center hover:border-zinc-300 transition"
@@ -617,14 +806,15 @@ export default function ReelsStudioPage() {
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-[10px] text-zinc-500">
-                        <span>
+                        <span className="truncate">
+                          {r.auto_dm_config?.series_name ? `${r.auto_dm_config.series_name} • ` : ""}
                           {r.automation_rule_id
                             ? `⚡ Auto-DM (${r.dms_triggered || 0} sent)`
                             : r.scheduled_at && r.status === "scheduled"
                               ? `Scheduled ${new Date(r.scheduled_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`
                               : "Standard Reel"}
                         </span>
-                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                           {r.status !== "published" && (
                             <button
                               type="button"

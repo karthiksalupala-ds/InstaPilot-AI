@@ -1,3 +1,4 @@
+import random
 from typing import Any
 
 from sqlalchemy import select
@@ -124,7 +125,13 @@ async def evaluate_automation_rules(
         actions: dict[str, Any] = rule.actions or {}
 
         if access_token and conversation.channel == "comment_thread" and comment_id:
-            public_text = actions.get("public_comment_reply")
+            variants_raw = actions.get("public_comment_replies")
+            variants = (
+                [str(v).strip() for v in variants_raw if str(v).strip()]
+                if isinstance(variants_raw, list)
+                else []
+            )
+            public_text = random.choice(variants) if variants else actions.get("public_comment_reply")
             if not sent_public_reply and isinstance(public_text, str) and public_text.strip():
                 await messaging_client.reply_to_comment(
                     comment_id=comment_id,

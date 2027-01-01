@@ -43,6 +43,16 @@ class AutoDmConfig(BaseModel):
     enabled: bool = False
     keywords: list[str] = Field(default_factory=lambda: ["LINK"])
     comment_reply: str = "Sent to your DM! Check your messages 👇"
+    anti_spam_enabled: bool = True
+    anti_spam_variants: list[str] = Field(
+        default_factory=lambda: [
+            "Sent to your DM! 👇",
+            "Just DMed you the details! ✨",
+            "Check your inbox! 🙌",
+            "Dropped it in your DMs! 🚀",
+            "Sent! Let me know if you need help 😊",
+        ]
+    )
     dm_text: str = "Here is the link you asked for!"
     button_title: str | None = None
     link_url: str | None = None
@@ -53,6 +63,8 @@ class ReelCreateRequest(BaseModel):
     video_url: str = Field(min_length=5, max_length=1500)
     cover_url: str | None = Field(default=None, max_length=1500)
     caption: str = Field(default="", max_length=2200)
+    share_to_feed: bool = True
+    series_name: str | None = Field(default=None, max_length=60)
     publish_now: bool = False
     scheduled_at: datetime | None = None
     auto_dm: AutoDmConfig = Field(default_factory=AutoDmConfig)
@@ -123,6 +135,8 @@ async def execute_reel_publish(db: AsyncSession, reel: ScheduledReel) -> Schedul
     reel.error_message = None
     await db.commit()
 
+    auto_cfg = dict(reel.auto_dm_config or {})
+    share_to_feed = bool(auto_cfg.get("share_to_feed", True))
     client = MetaInstagramMessagingClient()
     access_token = decrypt_token(token_row.encrypted_access_token)
     try:
@@ -132,6 +146,7 @@ async def execute_reel_publish(db: AsyncSession, reel: ScheduledReel) -> Schedul
             caption=reel.caption,
             access_token=access_token,
             cover_url=reel.cover_url,
+            share_to_feed=share_to_feed,
         )
     except MetaAPIError as exc:
         reel.status = "failed"
@@ -151,6 +166,12 @@ async def execute_reel_publish(db: AsyncSession, reel: ScheduledReel) -> Schedul
             if isinstance(raw_kws, list)
             else []
         )
+        raw_variants = auto_cfg.get("anti_spam_variants")
+        variants = (
+            [str(v).strip() for v in raw_variants if str(v).strip()]
+            if auto_cfg.get("anti_spam_enabled", True) and isinstance(raw_variants, list)
+            else []
+        )
         rule = AutomationRule(
             workspace_id=reel.workspace_id,
             instagram_account_id=reel.instagram_account_id,
@@ -163,6 +184,7 @@ async def execute_reel_publish(db: AsyncSession, reel: ScheduledReel) -> Schedul
             },
             actions={
                 "public_comment_reply": auto_cfg.get("comment_reply") or "Sent to your DM!",
+                "public_comment_replies": variants,
                 "private_reply_dm": auto_cfg.get("dm_text") or "Here are the details!",
                 "button_title": auto_cfg.get("button_title"),
                 "link_url": auto_cfg.get("link_url"),
@@ -209,15 +231,51 @@ async def upload_reel_video(
     return {"video_url": f"{base_url}/api/v1/reels/media/{safe_name}", "filename": safe_name}
 
 
+@router.post("/upload-cover")
+async def upload_reel_cover(
+    request: Request,
+    file: UploadFile = File(...),
+    caller: WorkspaceMember = Depends(require_workspace_role("owner", "admin", "operator")),
+) -> dict[str, str]:
+    """Upload a captured cover frame (.jpg/.png) and return a public HTTPS URL."""
+    ext = Path(file.filename or "cover.jpg").suffix.lower()
+    if ext not in (".jpg", ".jpeg", ".png"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only .jpg or .png cover images are supported.",
+        )
+    data = await file.read()
+    if len(data) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cover image max 8 MB.")
+
+    REELS_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+    norm_ext = ".jpg" if ext == ".jpeg" else ext
+    safe_name = f"{uuid.uuid4().hex}{norm_ext}"
+    (REELS_MEDIA_DIR / safe_name).write_bytes(data)
+
+    base_url = str(request.base_url).rstrip("/")
+    if request.headers.get("x-forwarded-proto") == "https" and base_url.startswith("http://"):
+        base_url = "https://" + base_url[len("http://") :]
+    return {"cover_url": f"{base_url}/api/v1/reels/media/{safe_name}", "filename": safe_name}
+
+
 @router.get("/media/{filename}")
 async def serve_reel_media(filename: str) -> FileResponse:
-    """Publicly serve uploaded Reel media so Meta servers can ingest video_url."""
-    if not re.fullmatch(r"[a-f0-9]{32}\.(mp4|mov)", filename):
+    """Publicly serve uploaded Reel media & cover images so Meta servers can ingest them."""
+    if not re.fullmatch(r"[a-f0-9]{32}\.(mp4|mov|jpg|png)", filename):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invalid media name")
     file_path = REELS_MEDIA_DIR / filename
     if not file_path.exists():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media file not found")
-    media_type = "video/mp4" if filename.endswith(".mp4") else "video/quicktime"
+    media_type = (
+        "video/mp4"
+        if filename.endswith(".mp4")
+        else "video/quicktime"
+        if filename.endswith(".mov")
+        else "image/jpeg"
+        if filename.endswith(".jpg")
+        else "image/png"
+    )
     return FileResponse(path=file_path, media_type=media_type)
 
 
@@ -407,6 +465,11 @@ async def create_reel(
     if account is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
 
+    reel_meta = payload.auto_dm.model_dump()
+    reel_meta["share_to_feed"] = payload.share_to_feed
+    if payload.series_name and payload.series_name.strip():
+        reel_meta["series_name"] = payload.series_name.strip()
+
     reel = ScheduledReel(
         workspace_id=caller.workspace_id,
         instagram_account_id=account.id,
@@ -415,7 +478,7 @@ async def create_reel(
         caption=payload.caption,
         status="scheduled",
         scheduled_at=payload.scheduled_at or datetime.now(UTC),
-        auto_dm_config=payload.auto_dm.model_dump(),
+        auto_dm_config=reel_meta,
     )
     db.add(reel)
     await db.commit()
