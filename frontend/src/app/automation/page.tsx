@@ -72,6 +72,7 @@ export default function AutomationPage() {
   const [accountId, setAccountId] = useState("");
   const [media, setMedia] = useState<IgMediaItem[]>([]);
   const [loadingMedia, setLoadingMedia] = useState(false);
+  const [mediaFilter, setMediaFilter] = useState<"all" | "reels" | "posts">("all");
   const [selectedMediaId, setSelectedMediaId] = useState<string>("all");
   const [rules, setRules] = useState<RuleRow[]>([]);
 
@@ -280,47 +281,168 @@ export default function AutomationPage() {
           </div>
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Dotted Canvas + iPhone DM Preview */}
-          <div className="lg:col-span-6 rounded-3xl border border-zinc-200 bg-dot-grid p-6 flex flex-col items-center justify-center min-h-[500px]">
-            <div className="w-full max-w-[270px] rounded-[36px] border-[6px] border-zinc-900 bg-zinc-950 p-3 text-white shadow-2xl">
-              <div className="mx-auto mb-3 h-1.5 w-16 rounded-full bg-zinc-800" />
-              <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2.5 px-1">
-                <div className="flex items-center gap-2">
-                  <div className="h-6 w-6 rounded-full bg-gradient-to-tr from-amber-400 via-fuchsia-500 to-indigo-500" />
-                  <span className="text-xs font-semibold">
-                    {activeAccount ? `@${activeAccount.ig_username}` : "@your_account"}
-                  </span>
-                </div>
-                <span className="text-[10px] text-zinc-400">DM</span>
+        <div className="grid gap-6 lg:grid-cols-12 items-start">
+          {/* Left: Instagram-style Posts & Reels Picker */}
+          <div className="lg:col-span-7 rounded-3xl border border-zinc-200 bg-white p-5 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-zinc-950">Instagram Content</h2>
+                <p className="text-xs text-zinc-500">
+                  Select a specific Reel or Post, or apply to all posts.
+                </p>
               </div>
-
-              <div className="my-4 space-y-3 min-h-[260px] px-1">
-                <div className="flex justify-end">
-                  <span className="rounded-2xl bg-indigo-600 px-3 py-1.5 text-xs font-medium uppercase">
-                    {keywords[0] || "LINK"}
-                  </span>
-                </div>
-                <div className="text-center text-[10px] text-zinc-500">9:08 AM</div>
-                <div className="flex items-start gap-2">
-                  <div className="h-5 w-5 shrink-0 rounded-full bg-gradient-to-tr from-amber-400 via-fuchsia-500 to-indigo-500 mt-1" />
-                  <div className="rounded-2xl bg-zinc-800 px-3 py-2 text-xs text-zinc-100 leading-relaxed">
-                    {replyText || "Set up a message..."}
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-2 text-[11px] text-zinc-500">
-                Message...
-              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedMediaId("all")}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  selectedMediaId === "all"
+                    ? "bg-[#c8ff00] text-zinc-950 shadow-xs"
+                    : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+                }`}
+              >
+                All Posts & Reels
+              </button>
             </div>
-            <span className="mt-4 rounded-full bg-zinc-950 px-4 py-1 text-[11px] font-semibold text-white">
-              DM Preview
-            </span>
+
+            {/* Instagram-like Tabs: All / Reels / Posts */}
+            <div className="flex items-center gap-1 border-b border-zinc-200">
+              {(
+                [
+                  { id: "all", label: "All" },
+                  { id: "reels", label: "Reels" },
+                  { id: "posts", label: "Posts" },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setMediaFilter(t.id)}
+                  className={`px-4 py-2 text-xs font-semibold border-b-2 transition ${
+                    mediaFilter === t.id
+                      ? "border-zinc-950 text-zinc-950"
+                      : "border-transparent text-zinc-500 hover:text-zinc-800"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {loadingMedia ? (
+              <div className="py-16 text-center text-xs text-zinc-400">
+                Loading Instagram Reels & Posts...
+              </div>
+            ) : (
+              (() => {
+                const filteredMedia = media.filter((m) => {
+                  if (mediaFilter === "reels") return m.media_type === "VIDEO";
+                  if (mediaFilter === "posts") return m.media_type !== "VIDEO";
+                  return true;
+                });
+                if (filteredMedia.length === 0) {
+                  return (
+                    <div className="py-16 text-center text-xs text-zinc-400">
+                      No {mediaFilter === "all" ? "posts or reels" : mediaFilter} found for this account.
+                    </div>
+                  );
+                }
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {filteredMedia.map((item) => {
+                      const thumb = item.thumbnail_url || item.media_url;
+                      const active = selectedMediaId === item.id;
+                      const isReel = item.media_type === "VIDEO";
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setSelectedMediaId(item.id)}
+                          className={`group relative aspect-[9/14] overflow-hidden rounded-2xl bg-zinc-950 text-left transition-all ${
+                            active
+                              ? "ring-4 ring-[#c8ff00] scale-[0.99]"
+                              : "border border-zinc-200 hover:scale-[1.01] hover:shadow-md"
+                          }`}
+                        >
+                          {thumb ? (
+                            <img
+                              src={thumb}
+                              alt={item.caption?.slice(0, 30) || "Instagram post"}
+                              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="flex h-full items-center justify-center text-xs text-zinc-400">
+                              {item.media_type}
+                            </div>
+                          )}
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-3 pt-10 text-white">
+                            <div className="flex items-center justify-between text-[10px] text-zinc-300 mb-1">
+                              <span className="rounded-full bg-white/20 px-2 py-0.5 font-semibold backdrop-blur">
+                                {isReel ? "Reel" : "Post"}
+                              </span>
+                              <span>
+                                ♥ {item.like_count ?? 0} · 💬 {item.comments_count ?? 0}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-medium line-clamp-2 leading-snug">
+                              {item.caption || "No caption"}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()
+            )}
           </div>
 
-          {/* Right Configuration Panel */}
-          <div className="lg:col-span-6 space-y-4">
+          {/* Right: Mobile DM Preview + Settings Below */}
+          <div className="lg:col-span-5 space-y-4">
+            {/* Dotted Canvas + iPhone DM Preview */}
+            <div className="rounded-3xl border border-zinc-200 bg-dot-grid p-5 flex flex-col items-center justify-center">
+              <div className="w-full max-w-[260px] rounded-[34px] border-[6px] border-zinc-900 bg-zinc-950 p-3 text-white shadow-2xl">
+                <div className="mx-auto mb-2.5 h-1.5 w-14 rounded-full bg-zinc-800" />
+                <div className="flex items-center justify-between border-b border-zinc-800/80 pb-2 px-1">
+                  <div className="flex items-center gap-2">
+                    <div className="h-6 w-6 rounded-full bg-gradient-to-tr from-amber-400 via-fuchsia-500 to-indigo-500" />
+                    <span className="text-xs font-semibold">
+                      {activeAccount ? `@${activeAccount.ig_username}` : "@your_account"}
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-zinc-400">
+                    {selectedMediaId === "all" ? "All Posts" : "Selected Reel"}
+                  </span>
+                </div>
+
+                <div className="my-3.5 space-y-2.5 min-h-[210px] px-1">
+                  <div className="flex justify-end">
+                    <span className="rounded-2xl bg-indigo-600 px-3 py-1.5 text-xs font-medium uppercase">
+                      {keywords[0] || "LINK"}
+                    </span>
+                  </div>
+                  <div className="text-center text-[10px] text-zinc-500">9:08 AM</div>
+                  <div className="flex items-start gap-2">
+                    <div className="h-5 w-5 shrink-0 rounded-full bg-gradient-to-tr from-amber-400 via-fuchsia-500 to-indigo-500 mt-1" />
+                    <div className="rounded-2xl bg-zinc-800 px-3 py-2 text-xs text-zinc-100 leading-relaxed space-y-1.5">
+                      <div>{replyText || "Set up a message..."}</div>
+                      {linkUrl.trim() && (
+                        <div className="rounded-lg bg-zinc-900/90 px-2.5 py-1 text-[11px] font-medium text-[#c8ff00] truncate">
+                          {linkUrl.trim()}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-[11px] text-zinc-500">
+                  Message...
+                </div>
+              </div>
+              <span className="mt-3 rounded-full bg-zinc-950 px-3.5 py-1 text-[11px] font-semibold text-white">
+                DM Preview
+              </span>
+            </div>
+
             {statusMsg && (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-medium text-emerald-800">
                 {statusMsg}
@@ -328,68 +450,8 @@ export default function AutomationPage() {
             )}
 
             <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                  1. Pick Reel or Post
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedMediaId("all")}
-                  className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-                    selectedMediaId === "all"
-                      ? "bg-zinc-950 text-white"
-                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
-                  }`}
-                >
-                  All Posts & Reels
-                </button>
-              </div>
-              {loadingMedia ? (
-                <div className="text-xs text-zinc-400">Loading Instagram Reels & Posts...</div>
-              ) : media.length === 0 ? (
-                <div className="text-xs text-zinc-400">
-                  No posts loaded yet — automation will apply to all posts & reels.
-                </div>
-              ) : (
-                <div className="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
-                  {media.map((item) => {
-                    const thumb = item.thumbnail_url || item.media_url;
-                    const active = selectedMediaId === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setSelectedMediaId(item.id)}
-                        className={`group relative overflow-hidden rounded-xl border text-left transition ${
-                          active
-                            ? "border-2 border-zinc-950 ring-2 ring-[#c8ff00]"
-                            : "border-zinc-200 hover:border-zinc-400"
-                        }`}
-                      >
-                        {thumb ? (
-                          <img
-                            src={thumb}
-                            alt={item.caption?.slice(0, 30) || "Instagram post"}
-                            className="h-24 w-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-24 items-center justify-center bg-zinc-100 text-[10px] text-zinc-500">
-                            {item.media_type}
-                          </div>
-                        )}
-                        <div className="bg-white/95 px-2 py-1 text-[10px] font-medium text-zinc-700 truncate">
-                          {item.caption || item.media_type}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
               <div className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                2. Trigger Keywords
+                1. Trigger Keywords
               </div>
               <input
                 type="text"
@@ -439,7 +501,7 @@ export default function AutomationPage() {
             <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
               <div className="flex items-center justify-between">
                 <div className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                  3. They will get a DM with
+                  2. They will get a DM with
                 </div>
                 <Sparkles className="h-4 w-4 text-zinc-400" />
               </div>
