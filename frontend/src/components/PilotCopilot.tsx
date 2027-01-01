@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Send, Sparkles, Wand2, X } from "lucide-react";
+import { Send, Wand2, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { getStoredAuth } from "@/lib/auth";
 
@@ -123,11 +123,14 @@ export function PilotCopilot({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-zinc-950 px-4 py-2.5 text-xs font-bold text-white shadow-xl border border-zinc-800 transition hover:scale-105"
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 rounded-full bg-zinc-950 pl-1.5 pr-4 py-1.5 text-xs font-bold text-white shadow-xl border border-zinc-800 transition hover:scale-105"
         >
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#c8ff00] text-zinc-950">
-            <Sparkles className="h-3 w-3" />
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/copilot-icon.jpg"
+            alt="Pilot Copilot"
+            className="h-7 w-7 rounded-full object-cover ring-1 ring-[#c8ff00]/40"
+          />
           Pilot Copilot
         </button>
       )}
@@ -135,10 +138,13 @@ export function PilotCopilot({
       {open && (
         <div className="fixed bottom-5 right-5 z-50 flex h-[540px] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl">
           <div className="flex items-center justify-between border-b border-zinc-200 bg-zinc-950 px-4 py-3 text-white">
-            <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#c8ff00] text-zinc-950">
-                <Sparkles className="h-3.5 w-3.5" />
-              </span>
+            <div className="flex items-center gap-2.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/copilot-icon.jpg"
+                alt="Pilot Copilot"
+                className="h-7 w-7 rounded-full object-cover ring-1 ring-[#c8ff00]/40"
+              />
               <div>
                 <div className="text-xs font-bold">Pilot Copilot</div>
                 <div className="text-[10px] text-zinc-400">
@@ -196,8 +202,18 @@ export function PilotCopilot({
                 )}
               </div>
             ))}
-            {loading && (
-              <div className="text-[11px] text-zinc-400 px-1">Pilot Copilot is thinking...</div>
+            {(loading || learning) && (
+              <div className="inline-flex items-center gap-2.5 rounded-full border border-zinc-200 bg-white px-3.5 py-2 shadow-xs">
+                <svg className="h-4 w-4 ai-starburst shrink-0" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M12 0C12 6.627 17.373 12 24 12C17.373 12 12 17.373 12 24C12 17.373 6.627 12 0 12C6.627 12 12 6.627 12 0Z"
+                    fill="#09090b"
+                  />
+                </svg>
+                <span className="ai-shimmer-text text-xs font-semibold">
+                  {learning ? "Learning your reply style..." : "Thinking..."}
+                </span>
+              </div>
             )}
           </div>
 

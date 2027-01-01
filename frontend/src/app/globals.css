@@ -28,3 +28,37 @@ body {
 .animate-float-slow {
   animation: floatSlow 4s ease-in-out infinite;
 }
+
+@keyframes aiRotateStar {
+  0% {
+    transform: rotate(0deg) scale(0.92);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.1);
+  }
+  100% {
+    transform: rotate(360deg) scale(0.92);
+  }
+}
+
+@keyframes aiTextShimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: -100% 50%;
+  }
+}
+
+.ai-starburst {
+  animation: aiRotateStar 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.ai-shimmer-text {
+  background: linear-gradient(90deg, #71717a 25%, #09090b 50%, #71717a 75%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: aiTextShimmer 1.8s linear infinite;
+}
