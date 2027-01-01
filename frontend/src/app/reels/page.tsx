@@ -1,7 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { CalendarClock, CheckCircle2, Film, Play, Send, Sparkles, Trash2, Upload, Zap } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  CalendarClock,
+  CheckCircle2,
+  Film,
+  Loader2,
+  Play,
+  Send,
+  Sparkles,
+  Trash2,
+  Upload,
+  Zap,
+} from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { getActiveAccountId, onActiveAccountChange } from "@/lib/active-account";
 import { getStoredAuth } from "@/lib/auth";
@@ -18,12 +29,15 @@ interface ReelRow {
   video_url: string;
   caption: string;
   status: string;
+  scheduled_at?: string | null;
+  published_at?: string | null;
   error_message?: string | null;
   auto_dm_config?: {
     enabled?: boolean;
     keywords?: string[];
   };
   automation_rule_id?: string | null;
+  dms_triggered?: number;
 }
 
 const DM_QUICK_PRESETS = [
@@ -46,6 +60,8 @@ export default function ReelsStudioPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [hooks, setHooks] = useState<string[]>([]);
   const [caption, setCaption] = useState("");
+  const [viralScore, setViralScore] = useState<number | null>(null);
+  const [viralTip, setViralTip] = useState<string | null>(null);
   const [bestTimeLabel, setBestTimeLabel] = useState<string | null>(null);
   const [bestTimeIso, setBestTimeIso] = useState<string | null>(null);
   const [scheduledAt, setScheduledAt] = useState("");
@@ -59,6 +75,8 @@ export default function ReelsStudioPage() {
   const [linkUrl, setLinkUrl] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
+  const [publishingId, setPublishingId] = useState<string | null>(null);
+  const submitLockRef = useRef(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -103,6 +121,8 @@ export default function ReelsStudioPage() {
         hooks: string[];
         caption: string;
         hashtags: string;
+        viral_score?: number;
+        viral_tip?: string;
         best_time_label: string;
         best_scheduled_at: string;
       }>("/reels/ai-compose", {
@@ -117,6 +137,8 @@ export default function ReelsStudioPage() {
       });
       setHooks(res.hooks || []);
       setCaption(`${res.caption}\n\n${res.hashtags}`.trim());
+      setViralScore(res.viral_score ?? null);
+      setViralTip(res.viral_tip ?? null);
       setBestTimeLabel(res.best_time_label);
       setBestTimeIso(res.best_scheduled_at);
       return true;
@@ -134,7 +156,7 @@ export default function ReelsStudioPage() {
     if (!auth) return;
     setUploading(true);
     setError(null);
-    setStatusMsg(null);
+    setStatusMsg("Uploading video...");
     try {
       const form = new FormData();
       form.append("file", file);
@@ -153,9 +175,9 @@ export default function ReelsStudioPage() {
       }
       setVideoUrl(data.video_url);
       setUploadedFilename(data.filename || null);
-      setStatusMsg("Video uploaded! AI is watching it to write your caption...");
+      setStatusMsg("Video uploaded! AI is watching it to write your caption & Viral Score...");
       const ok = await runAiCompose(data.filename || null);
-      setStatusMsg(ok ? "Video uploaded & AI caption generated!" : "Video uploaded! Click 'Rewrite with AI' or write a caption.");
+      setStatusMsg(ok ? "Video uploaded & AI caption ready!" : "Video uploaded! Click 'Rewrite with AI' or write a caption.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -164,14 +186,20 @@ export default function ReelsStudioPage() {
   }
 
   async function submitReel(publishNow: boolean) {
+    if (submitLockRef.current) return;
     const auth = getStoredAuth();
     if (!auth || !accountId || !videoUrl.trim()) {
       setError("Please upload a video first.");
       return;
     }
+    submitLockRef.current = true;
     setSubmitting(true);
     setError(null);
-    setStatusMsg(null);
+    setStatusMsg(
+      publishNow
+        ? "Publishing Reel to Instagram (Meta processes video in ~15–30s, please wait)..."
+        : "Scheduling Reel..."
+    );
     try {
       const scheduledIso = publishNow
         ? null
@@ -201,6 +229,7 @@ export default function ReelsStudioPage() {
 
       if (res.status === "failed") {
         setError(res.error_message || "Publishing failed");
+        setStatusMsg(null);
       } else if (res.status === "published") {
         setStatusMsg(
           res.automation_rule_id
@@ -208,31 +237,39 @@ export default function ReelsStudioPage() {
             : "Reel published to Instagram!"
         );
       } else {
-        setStatusMsg("Reel scheduled! It will auto-publish at your selected time.");
+        setStatusMsg("Reel scheduled! View it in the Reels Queue on the right.");
       }
       await loadReels();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save Reel");
+      setStatusMsg(null);
     } finally {
       setSubmitting(false);
+      submitLockRef.current = false;
     }
   }
 
   async function publishExisting(id: string) {
+    if (publishingId) return;
     const auth = getStoredAuth();
     if (!auth) return;
+    setPublishingId(id);
     setError(null);
-    setStatusMsg("Publishing Reel to Instagram...");
+    setStatusMsg("Publishing Reel to Instagram (~15–30s)...");
     try {
       const res = await apiFetch<ReelRow>(`/reels/${id}/publish`, { ...auth, method: "POST" });
       if (res.status === "failed") {
         setError(res.error_message || "Publish failed");
+        setStatusMsg(null);
       } else {
         setStatusMsg("Reel published to Instagram!");
       }
       await loadReels();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Publish failed");
+      setStatusMsg(null);
+    } finally {
+      setPublishingId(null);
     }
   }
 
@@ -251,7 +288,7 @@ export default function ReelsStudioPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Reels Studio</h1>
           <p className="text-sm text-zinc-500">
-            Upload your Reel — AI watches it, writes the caption &amp; hooks automatically, and publishes in 1 click.
+            Upload your Reel — AI watches it, scores retention, writes the caption &amp; auto-binds Comment-to-DM.
           </p>
         </div>
         <select
@@ -271,8 +308,9 @@ export default function ReelsStudioPage() {
       </div>
 
       {statusMsg && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
-          {statusMsg}
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+          {(uploading || submitting || publishingId) && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+          <span>{statusMsg}</span>
         </div>
       )}
       {error && (
@@ -284,7 +322,6 @@ export default function ReelsStudioPage() {
       <div className="grid gap-6 lg:grid-cols-12 items-start">
         {/* Left: Zero-Friction Composer */}
         <div className="lg:col-span-7 space-y-4">
-          {/* 1. Upload Video */}
           <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -300,7 +337,12 @@ export default function ReelsStudioPage() {
               </button>
             </div>
             <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-zinc-200 bg-zinc-50 px-4 py-6 text-xs font-semibold text-zinc-700 hover:border-zinc-400 transition">
-              {videoUrl ? (
+              {uploading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin text-zinc-950" />
+                  <span>Uploading &amp; analyzing video...</span>
+                </>
+              ) : videoUrl ? (
                 <>
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                   <span>Video ready! Click to replace (.MP4 / .MOV)</span>
@@ -308,13 +350,14 @@ export default function ReelsStudioPage() {
               ) : (
                 <>
                   <Upload className="h-4 w-4 text-zinc-950" />
-                  <span>{uploading ? "Uploading & analyzing video..." : "Drop or click to upload Reel (.MP4 / .MOV)"}</span>
+                  <span>Drop or click to upload Reel (.MP4 / .MOV)</span>
                 </>
               )}
               <input
                 type="file"
                 accept="video/mp4,video/quicktime,.mp4,.mov"
                 className="hidden"
+                disabled={uploading}
                 onChange={(e) => void handleVideoUpload(e.target.files?.[0])}
               />
             </label>
@@ -332,12 +375,11 @@ export default function ReelsStudioPage() {
             )}
           </div>
 
-          {/* 2. AI Auto-Caption */}
           <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-rose-500" />
-                <h2 className="text-sm font-bold text-zinc-950">2. Caption &amp; Viral Hooks</h2>
+                <h2 className="text-sm font-bold text-zinc-950">2. AI Viral Score &amp; Caption</h2>
               </div>
               <div className="flex items-center gap-2">
                 {bestTimeLabel && (
@@ -355,12 +397,24 @@ export default function ReelsStudioPage() {
                   type="button"
                   onClick={() => void runAiCompose()}
                   disabled={aiLoading || (!uploadedFilename && !topic.trim())}
-                  className="rounded-full bg-zinc-950 px-3.5 py-1 text-[11px] font-semibold text-white hover:bg-zinc-800 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-full bg-zinc-950 px-3.5 py-1 text-[11px] font-semibold text-white hover:bg-zinc-800 disabled:opacity-40"
                 >
-                  {aiLoading ? "AI Writing..." : "✨ Rewrite with AI"}
+                  {aiLoading && <Loader2 className="h-3 w-3 animate-spin" />}
+                  {aiLoading ? "Analyzing..." : "✨ Rewrite with AI"}
                 </button>
               </div>
             </div>
+
+            {viralScore !== null && (
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <div className="text-xs text-zinc-700">
+                  <span className="font-bold text-zinc-950">AI Retention Tip:</span> {viralTip}
+                </div>
+                <span className="shrink-0 rounded-full bg-zinc-950 px-2.5 py-1 text-[11px] font-bold text-white">
+                  Viral Score: {viralScore}/10
+                </span>
+              </div>
+            )}
 
             {hooks.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
@@ -397,7 +451,6 @@ export default function ReelsStudioPage() {
             />
           </div>
 
-          {/* 3. Optional Auto-DM (collapsed unless enabled) */}
           <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -458,7 +511,6 @@ export default function ReelsStudioPage() {
             )}
           </div>
 
-          {/* 4. Publish / Schedule Bar */}
           <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <CalendarClock className="h-4 w-4 text-zinc-500" />
@@ -472,26 +524,27 @@ export default function ReelsStudioPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={submitting || !videoUrl.trim()}
+                disabled={submitting || uploading || !videoUrl.trim()}
                 onClick={() => void submitReel(false)}
-                className="rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-50 disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-50 disabled:opacity-40"
               >
+                {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Schedule
               </button>
               <button
                 type="button"
-                disabled={submitting || !videoUrl.trim()}
+                disabled={submitting || uploading || !videoUrl.trim()}
                 onClick={() => void submitReel(true)}
                 className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-5 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-40"
               >
-                <Send className="h-3.5 w-3.5" />
+                {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                 {submitting ? "Publishing..." : "Publish Now"}
               </button>
             </div>
           </div>
         </div>
 
-        {/* Right: 9:16 Live Preview & Queue */}
+        {/* Right: 9:16 Live Preview & Visual Queue */}
         <div className="lg:col-span-5 space-y-5">
           <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs flex flex-col items-center">
             <div className="w-full flex items-center justify-between mb-3">
@@ -515,7 +568,7 @@ export default function ReelsStudioPage() {
               ) : (
                 <div className="text-center px-6 text-zinc-500 text-xs space-y-2">
                   <Play className="h-8 w-8 mx-auto text-zinc-700" />
-                  <div>Upload a video to see live preview</div>
+                  <div>Upload or click any queued Reel below to watch</div>
                 </div>
               )}
               <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3.5 text-white">
@@ -528,59 +581,72 @@ export default function ReelsStudioPage() {
           </div>
 
           <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
-            <h3 className="text-sm font-bold text-zinc-950">Reels Queue ({reels.length})</h3>
+            <h3 className="text-sm font-bold text-zinc-950">Reels Queue &amp; Funnel ({reels.length})</h3>
             {reels.length === 0 ? (
               <div className="text-xs text-zinc-400">No scheduled or published Reels yet.</div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
                 {reels.map((r) => (
-                  <div key={r.id} className="rounded-xl border border-zinc-100 bg-zinc-50 p-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-zinc-950 truncate">
-                        {r.caption.slice(0, 48) || "Untitled Reel"}
-                      </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                          r.status === "published"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : r.status === "failed"
-                              ? "bg-rose-100 text-rose-700"
-                              : "bg-zinc-200 text-zinc-800"
-                        }`}
-                      >
-                        {r.status}
-                      </span>
+                  <div
+                    key={r.id}
+                    onClick={() => {
+                      setVideoUrl(r.video_url);
+                      setCaption(r.caption);
+                    }}
+                    className="cursor-pointer rounded-xl border border-zinc-100 bg-zinc-50 p-2.5 flex gap-3 items-center hover:border-zinc-300 transition"
+                  >
+                    <div className="relative h-16 w-10 shrink-0 rounded-lg bg-zinc-950 overflow-hidden">
+                      <video src={r.video_url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                      <Play className="h-3 w-3 text-white absolute inset-0 m-auto drop-shadow" />
                     </div>
-                    <div className="flex items-center justify-between text-[11px] text-zinc-500">
-                      <span>
-                        {r.automation_rule_id
-                          ? "⚡ Auto-DM Active"
-                          : r.auto_dm_config?.enabled
-                            ? "⚡ Auto-DM Queued"
-                            : "Standard Reel"}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {r.status !== "published" && (
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-zinc-950 truncate">
+                          {r.caption.slice(0, 42) || "Untitled Reel"}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase shrink-0 ${
+                            r.status === "published"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : r.status === "failed"
+                                ? "bg-rose-100 text-rose-700"
+                                : "bg-zinc-200 text-zinc-800"
+                          }`}
+                        >
+                          {r.status}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-zinc-500">
+                        <span>
+                          {r.automation_rule_id
+                            ? `⚡ Auto-DM (${r.dms_triggered || 0} sent)`
+                            : r.scheduled_at && r.status === "scheduled"
+                              ? `Scheduled ${new Date(r.scheduled_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`
+                              : "Standard Reel"}
+                        </span>
+                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                          {r.status !== "published" && (
+                            <button
+                              type="button"
+                              disabled={publishingId === r.id}
+                              onClick={() => void publishExisting(r.id)}
+                              className="inline-flex items-center gap-1 rounded-full bg-zinc-950 px-2.5 py-0.5 text-[10px] font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                            >
+                              {publishingId === r.id && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
+                              {publishingId === r.id ? "Publishing..." : "Publish Now"}
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => void publishExisting(r.id)}
-                            className="rounded-full bg-zinc-950 px-2.5 py-0.5 text-[10px] font-semibold text-white hover:bg-zinc-800"
+                            onClick={() => void deleteReel(r.id)}
+                            className="text-zinc-400 hover:text-rose-600"
                           >
-                            Publish Now
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => void deleteReel(r.id)}
-                          className="text-zinc-400 hover:text-rose-600"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        </div>
                       </div>
+                      {r.error_message && <div className="text-[10px] text-rose-600 truncate">{r.error_message}</div>}
                     </div>
-                    {r.error_message && (
-                      <div className="text-[11px] text-rose-600">{r.error_message}</div>
-                    )}
                   </div>
                 ))}
               </div>

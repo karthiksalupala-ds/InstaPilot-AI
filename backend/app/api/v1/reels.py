@@ -80,9 +80,10 @@ class ReelResponse(BaseModel):
     auto_dm_config: dict[str, Any]
     automation_rule_id: uuid.UUID | None
     created_at: datetime
+    dms_triggered: int = 0
 
 
-def _to_response(reel: ScheduledReel, ig_username: str) -> ReelResponse:
+def _to_response(reel: ScheduledReel, ig_username: str, dms_triggered: int = 0) -> ReelResponse:
     return ReelResponse(
         id=reel.id,
         instagram_account_id=reel.instagram_account_id,
@@ -98,6 +99,7 @@ def _to_response(reel: ScheduledReel, ig_username: str) -> ReelResponse:
         auto_dm_config=dict(reel.auto_dm_config or {}),
         automation_rule_id=reel.automation_rule_id,
         created_at=reel.created_at,
+        dms_triggered=dms_triggered,
     )
 
 
@@ -283,6 +285,8 @@ async def ai_compose_reel(
         '- "hooks": array of 3 punchy 1-line opening hooks based on what is actually in the video\n'
         f'- "caption": engaging, human-sounding Instagram Reel caption {cta_instruction}\n'
         '- "hashtags": string of 6-8 relevant hashtags\n'
+        '- "viral_score": number from 1 to 10 rating the hook/retention potential\n'
+        '- "viral_tip": 1 crisp actionable tip to boost watch time or DM conversions\n'
         "Return ONLY valid JSON."
     )
 
@@ -324,14 +328,18 @@ async def ai_compose_reel(
                 f"Nobody tells you this about {payload.topic}...",
                 f"Here's how we do {payload.topic} in 30 seconds:",
             ],
-            "caption": f"{payload.topic}\n\nComment \"{kw}\" below and I'll DM you everything directly! 👇",
-            "hashtags": "#reels #instagram #creator #growth #aitools",
+            "caption": f"{payload.topic or 'New Reel'}\n\nComment \"{kw}\" below and I'll DM you everything directly! 👇" if kw else "Check this out! 👇",
+            "hashtags": "#reels #instagram #creator #growth",
+            "viral_score": 8,
+            "viral_tip": "Add a bold 2-second text hook in the first frame to stop the scroll.",
         }
 
     return {
         "hooks": parsed.get("hooks", []),
         "caption": parsed.get("caption", ""),
         "hashtags": parsed.get("hashtags", ""),
+        "viral_score": parsed.get("viral_score", 8),
+        "viral_tip": parsed.get("viral_tip", "Lead with a clear visual hook in the first 2 seconds."),
         "best_time_label": best_time_label,
         "best_scheduled_at": best_utc_iso,
     }
@@ -354,7 +362,32 @@ async def list_reels(
         stmt = stmt.where(ScheduledReel.instagram_account_id == account_id)
 
     rows = (await db.execute(stmt.order_by(ScheduledReel.created_at.desc()).limit(50))).all()
-    return [_to_response(reel, ig_username) for reel, ig_username in rows]
+    media_ids = [r.ig_media_id for r, _ in rows if r.ig_media_id]
+    dm_counts: dict[str, int] = {}
+    if media_ids:
+        from sqlalchemy import func
+
+        sent_msgs = (
+            await db.scalars(
+                select(Message.metadata_json)
+                .where(
+                    Message.workspace_id == caller.workspace_id,
+                    Message.sender_type == "ai_agent",
+                )
+                .order_by(Message.created_at.desc())
+                .limit(300)
+            )
+        ).all()
+        for meta in sent_msgs:
+            if isinstance(meta, dict):
+                mid = str(meta.get("media_id") or "")
+                if mid in media_ids:
+                    dm_counts[mid] = dm_counts.get(mid, 0) + 1
+        _ = func  # keep import clean if needed
+    return [
+        _to_response(reel, ig_username, dms_triggered=dm_counts.get(reel.ig_media_id or "", 0))
+        for reel, ig_username in rows
+    ]
 
 
 @router.post("", response_model=ReelResponse, status_code=status.HTTP_201_CREATED)
