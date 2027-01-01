@@ -69,6 +69,8 @@ interface KbDoc {
   id: string;
   title: string;
   source_type: string;
+  source_url?: string | null;
+  raw_content?: string | null;
   status: string;
 }
 
@@ -151,6 +153,7 @@ export default function AccountHubPage() {
 
   // Knowledge Base (Drop Anything: PDF, URL, or Text)
   const [docs, setDocs] = useState<KbDoc[]>([]);
+  const [expandedDocId, setExpandedDocId] = useState<string | null>(null);
   const [kbTitle, setKbTitle] = useState("");
   const [kbInput, setKbInput] = useState("");
   const [kbPdfFile, setKbPdfFile] = useState<File | null>(null);
@@ -1333,26 +1336,54 @@ export default function AccountHubPage() {
                 const badge =
                   d.source_type === "pdf" ? "PDF" : d.source_type === "website_url" ? "Link" : "Note";
                 const ready = d.status === "indexed";
+                const expanded = expandedDocId === d.id;
                 return (
-                  <div key={d.id} className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 px-3.5 py-2.5 text-xs">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="rounded-md bg-zinc-200/80 px-2 py-0.5 text-[10px] font-bold text-zinc-700">
-                        {badge}
-                      </span>
-                      <span className="font-semibold text-zinc-900 truncate">{d.title}</span>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span
-                        className={`text-[11px] font-semibold ${
-                          ready ? "text-emerald-600" : "text-amber-600"
-                        }`}
+                  <div key={d.id} className="rounded-xl bg-zinc-50 border border-zinc-200/70 text-xs overflow-hidden">
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedDocId(expanded ? null : d.id)}
+                        className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
                       >
-                        {ready ? "Ready ✓" : "Syncing..."}
-                      </span>
-                      <button type="button" onClick={() => deleteKbDoc(d.id)} className="text-zinc-400 hover:text-rose-600">
-                        <Trash2 className="h-4 w-4" />
+                        <span className="rounded-md bg-zinc-200/80 px-2 py-0.5 text-[10px] font-bold text-zinc-700 shrink-0">
+                          {badge}
+                        </span>
+                        <span className="font-semibold text-zinc-900 truncate">{d.title}</span>
                       </button>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedDocId(expanded ? null : d.id)}
+                          className="text-[11px] font-semibold text-zinc-500 hover:text-zinc-900"
+                        >
+                          {expanded ? "Hide ▴" : "View ▾"}
+                        </button>
+                        <span
+                          className={`text-[11px] font-semibold ${
+                            ready ? "text-emerald-600" : "text-amber-600"
+                          }`}
+                        >
+                          {ready ? "Ready ✓" : "Syncing..."}
+                        </span>
+                        <button type="button" onClick={() => deleteKbDoc(d.id)} className="text-zinc-400 hover:text-rose-600">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
+                    {expanded && (
+                      <div className="border-t border-zinc-200/80 bg-white px-3.5 py-3 space-y-2">
+                        {d.source_url && (
+                          <div className="text-[11px] text-zinc-500 truncate">
+                            Source: <span className="font-mono text-zinc-700">{d.source_url}</span>
+                          </div>
+                        )}
+                        <div className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg bg-zinc-50 p-2.5 text-[11px] text-zinc-700 leading-relaxed">
+                          {d.raw_content?.trim()
+                            ? d.raw_content
+                            : "No text extracted yet (still syncing, or this URL blocked automated scraping — try pasting text or uploading a PDF)."}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })

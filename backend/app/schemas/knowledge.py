@@ -22,6 +22,7 @@ class KnowledgeDocumentResponse(BaseModel):
     source_type: str
     title: str
     source_url: str | None
+    raw_content: str | None = None
     status: str
     is_enabled: bool
     created_at: datetime
