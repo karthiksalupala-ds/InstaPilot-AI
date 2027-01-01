@@ -195,6 +195,22 @@ export default function AccountHubPage() {
       .then(setMedia)
       .catch(() => setMedia([]))
       .finally(() => setLoadingMedia(false));
+
+    const onCopilotUpdated = () => {
+      void refreshAll();
+    };
+    const onSwitchTab = (ev: Event) => {
+      const nextTab = (ev as CustomEvent<string>).detail;
+      if (nextTab === "comments" || nextTab === "dm" || nextTab === "knowledge" || nextTab === "settings") {
+        setTab(nextTab);
+      }
+    };
+    window.addEventListener("instapilot:copilot-updated", onCopilotUpdated);
+    window.addEventListener("instapilot:switch-tab", onSwitchTab);
+    return () => {
+      window.removeEventListener("instapilot:copilot-updated", onCopilotUpdated);
+      window.removeEventListener("instapilot:switch-tab", onSwitchTab);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountId]);
 
@@ -1117,15 +1133,6 @@ export default function AccountHubPage() {
                             </select>
                           </div>
                         </div>
-                        <div>
-                          <label className="text-xs font-medium text-zinc-600">Custom System Instructions</label>
-                          <textarea
-                            rows={3}
-                            value={agent.system_instructions}
-                            onChange={(e) => setAgent({ ...agent, system_instructions: e.target.value })}
-                            className="mt-1 w-full rounded-xl border border-zinc-200 bg-white p-3 text-xs"
-                          />
-                        </div>
                       </div>
                     )}
                   </div>
@@ -1140,6 +1147,90 @@ export default function AccountHubPage() {
                 </form>
               )}
             </div>
+
+            {agent && (
+              <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-zinc-950" />
+                      <h3 className="text-sm font-bold text-zinc-950">AGENT.md Playbook</h3>
+                    </div>
+                    <p className="text-xs text-zinc-500 mt-0.5">
+                      Your AI&apos;s identity, tone &amp; rules — auto-updated by Pilot Copilot or edited here.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setTab("knowledge")}
+                      className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100"
+                    >
+                      View Knowledge Sources ({docs.length}) →
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  rows={7}
+                  value={agent.system_instructions}
+                  onChange={(e) => setAgent({ ...agent, system_instructions: e.target.value })}
+                  placeholder="Pilot Copilot will write your AGENT.md playbook here after interviewing you, or you can write custom rules directly..."
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 p-3 font-mono text-xs text-zinc-800 leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-950"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={savingAgent}
+                    onClick={async () => {
+                      const auth = getStoredAuth();
+                      if (!auth) return;
+                      setSavingAgent(true);
+                      setStatusMsg(null);
+                      try {
+                        const updated = await apiFetch<AgentConfig>(`/accounts/${accountId}/agent`, {
+                          method: "PATCH",
+                          ...auth,
+                          body: JSON.stringify({ system_instructions: agent.system_instructions }),
+                        });
+                        setAgent(updated);
+                        setStatusMsg("AGENT.md playbook saved.");
+                      } catch (err) {
+                        setStatusMsg(err instanceof Error ? err.message : "Failed to save AGENT.md.");
+                      } finally {
+                        setSavingAgent(false);
+                      }
+                    }}
+                    className="rounded-full bg-zinc-950 px-4 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                  >
+                    {savingAgent ? "Saving..." : "Save AGENT.md"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const auth = getStoredAuth();
+                      if (!auth) return;
+                      setSavingAgent(true);
+                      setStatusMsg(null);
+                      try {
+                        const res = await apiFetch<{ playbook_md: string; message_count_analyzed: number }>(
+                          `/accounts/${accountId}/copilot/learn-style`,
+                          { method: "POST", ...auth }
+                        );
+                        setAgent({ ...agent, system_instructions: res.playbook_md });
+                        setStatusMsg(`Learned style from ${res.message_count_analyzed} past replies and updated AGENT.md.`);
+                      } catch (err) {
+                        setStatusMsg(err instanceof Error ? err.message : "Could not learn style.");
+                      } finally {
+                        setSavingAgent(false);
+                      }
+                    }}
+                    className="rounded-full bg-[#c8ff00] px-4 py-1.5 text-xs font-bold text-zinc-950 hover:brightness-95"
+                  >
+                    Learn Style from Replies
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
               <div className="text-xs font-bold text-zinc-800">Quick AI Sandbox Test</div>

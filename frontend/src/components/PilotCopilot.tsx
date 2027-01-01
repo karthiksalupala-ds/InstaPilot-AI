@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Send, Wand2, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
@@ -72,6 +73,9 @@ export function PilotCopilot({
         { role: "assistant", content: res.reply, actions: res.actions_taken },
       ]);
       if (res.suggested_chips?.length) setChips(res.suggested_chips);
+      if (res.actions_taken?.length && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("instapilot:copilot-updated"));
+      }
     } catch (err) {
       setMessages([
         ...nextMessages,
@@ -102,6 +106,9 @@ export function PilotCopilot({
           actions: ["Updated AGENT.md Playbook"],
         },
       ]);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("instapilot:copilot-updated"));
+      }
     } catch (err) {
       setMessages((prev) => [
         ...prev,
@@ -190,14 +197,24 @@ export function PilotCopilot({
                 </div>
                 {m.actions && m.actions.length > 0 && (
                   <div className="mt-1 flex flex-wrap gap-1">
-                    {m.actions.map((act) => (
-                      <span
-                        key={act}
-                        className="rounded-full bg-[#c8ff00] px-2 py-0.5 text-[10px] font-bold text-zinc-950"
-                      >
-                        ✓ {act}
-                      </span>
-                    ))}
+                    {m.actions.map((act) => {
+                      const targetTab = act.toLowerCase().includes("knowledge") ? "knowledge" : "dm";
+                      return (
+                        <Link
+                          key={act}
+                          href={`/accounts/${accountId}?tab=${targetTab}`}
+                          onClick={() => {
+                            if (typeof window !== "undefined") {
+                              window.dispatchEvent(new CustomEvent("instapilot:switch-tab", { detail: targetTab }));
+                            }
+                          }}
+                          className="rounded-full bg-[#c8ff00] px-2.5 py-0.5 text-[10px] font-bold text-zinc-950 hover:brightness-95 transition"
+                          title={`Open ${targetTab === "knowledge" ? "Knowledge Base" : "AGENT.md Playbook"}`}
+                        >
+                          ✓ {act} →
+                        </Link>
+                      );
+                    })}
                   </div>
                 )}
               </div>
