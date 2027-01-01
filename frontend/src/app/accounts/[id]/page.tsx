@@ -87,6 +87,71 @@ const TONE_PRESETS = [
   { id: "direct", label: "Short & Direct" },
 ];
 
+const KB_QUESTIONS_BY_ROLE: Record<
+  string,
+  {
+    q1: string;
+    p1: string;
+    q2: string;
+    p2: string;
+    q3: string;
+    p3: string;
+    exTitle: string;
+    ex1: string;
+    ex2: string;
+    ex3: string;
+  }
+> = {
+  creator: {
+    q1: "1. What content do you create & what do followers ask most?",
+    p1: "e.g. CapCut/Premiere edits, camera gear, apps used, or free presets...",
+    q2: "2. Brand collabs, promo rates, or free links you share?",
+    p2: "e.g. Paid promotions open, Reel collab rate, or Linktree for free LUTs...",
+    q3: "3. Where should brands or followers contact you?",
+    p3: "e.g. Email collabs@..., YouTube channel, or DM 'COLLAB'...",
+    exTitle: "Creator FAQ & Collab Info",
+    ex1: "I create cinematic Reels & edits using Premiere Pro, After Effects, and CapCut.",
+    ex2: "Free LUTs & presets are on https://pilotgram.vercel.app. Paid Reel collabs & promos are open.",
+    ex3: "For brand deals or custom edits, DM your brief or email collabs@jarvisedits.in.",
+  },
+  store: {
+    q1: "1. What products do you sell?",
+    p1: "e.g. Oversized tees, hoodies, handmade jewelry...",
+    q2: "2. Prices, shipping & return policy?",
+    p2: "e.g. Starting at ₹799, free shipping over ₹999, 7-day exchange...",
+    q3: "3. How can customers place an order?",
+    p3: "e.g. Order on our website link or COD via DM...",
+    exTitle: "Store Catalog & Shipping FAQ",
+    ex1: "We sell heavyweight oversized t-shirts and hoodies in sizes S to XXL.",
+    ex2: "Tees start at ₹799, Hoodies at ₹1,499. Free shipping over ₹999, 7-day easy exchange.",
+    ex3: "Order online with UPI, Cards, or Cash on Delivery.",
+  },
+  agency: {
+    q1: "1. What services or coaching do you offer?",
+    p1: "e.g. Reels editing packages, social media management, 1:1 coaching...",
+    q2: "2. Packages, pricing & turnaround time?",
+    p2: "e.g. ₹499/Reel, ₹4,999/month (12 Reels), 24-48h delivery...",
+    q3: "3. How can clients book a call or get started?",
+    p3: "e.g. DM your project details or book a discovery call...",
+    exTitle: "Services & Packages FAQ",
+    ex1: "We offer done-for-you Reels & Shorts editing, color grading, and dynamic captions.",
+    ex2: "₹499 per Reel or ₹4,999/month for 12 Reels. 24-48 hour turnaround with 2 free revisions.",
+    ex3: "Share your raw Google Drive footage link in DM or book a call.",
+  },
+  support: {
+    q1: "1. Top questions & troubleshooting steps?",
+    p1: "e.g. Password reset, order tracking, download instructions...",
+    q2: "2. Refund policy & support hours?",
+    p2: "e.g. Mon-Sat 10 AM - 7 PM IST, 14-day refund policy...",
+    q3: "3. How should urgent issues reach a human?",
+    p3: "e.g. Reply 'HUMAN' or email support@...",
+    exTitle: "Customer Support FAQ",
+    ex1: "Order tracking links are emailed within 24 hours of dispatch.",
+    ex2: "Support hours: Mon-Sat 10 AM to 7 PM IST. 14-day refund on unused items.",
+    ex3: "Type 'human' anytime in DM to reach a live team member.",
+  },
+};
+
 const DM_PRESETS = [
   {
     label: "Send Pricing",
@@ -157,6 +222,7 @@ export default function AccountHubPage() {
   const [kbUrl, setKbUrl] = useState("");
   const [kbPdfFile, setKbPdfFile] = useState<File | null>(null);
   const [savingKb, setSavingKb] = useState(false);
+  const kbQuestions = KB_QUESTIONS_BY_ROLE[rolePreset] || KB_QUESTIONS_BY_ROLE.creator;
 
   async function refreshAll() {
     const auth = getStoredAuth();
@@ -441,9 +507,9 @@ export default function AccountHubPage() {
           return;
         }
         const compiled = [
-          qaOffer.trim() ? `What we offer:\n${qaOffer.trim()}` : "",
-          qaPrice.trim() ? `Pricing & Turnaround:\n${qaPrice.trim()}` : "",
-          qaOrder.trim() ? `How to Order / Contact:\n${qaOrder.trim()}` : "",
+          qaOffer.trim() ? `${kbQuestions.q1}\n${qaOffer.trim()}` : "",
+          qaPrice.trim() ? `${kbQuestions.q2}\n${qaPrice.trim()}` : "",
+          qaOrder.trim() ? `${kbQuestions.q3}\n${qaOrder.trim()}` : "",
         ]
           .filter(Boolean)
           .join("\n\n");
@@ -1163,10 +1229,10 @@ export default function AccountHubPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setKbTitle("Editing Packages & FAQ");
-                    setQaOffer("Reels & Shorts Editing (cuts, color grading, captions, sound design) + LUTs Presets.");
-                    setQaPrice("₹499 per Reel, ₹4,999/month (12 Reels). Turnaround: 24-48 hours with 2 free revisions.");
-                    setQaOrder("DM your Google Drive raw footage link or book via https://pilotgram.vercel.app.");
+                    setKbTitle(kbQuestions.exTitle);
+                    setQaOffer(kbQuestions.ex1);
+                    setQaPrice(kbQuestions.ex2);
+                    setQaOrder(kbQuestions.ex3);
                   }}
                   className="rounded-full bg-zinc-100 px-3 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-200"
                 >
@@ -1206,33 +1272,49 @@ export default function AccountHubPage() {
 
             {kbMode === "qa" && (
               <div className="space-y-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {ROLE_PRESETS.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setRolePreset(r.id)}
+                      className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                        rolePreset === r.id
+                          ? "bg-zinc-950 text-white"
+                          : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-zinc-600">1. What do you offer / sell?</label>
+                  <label className="text-[11px] font-semibold text-zinc-600">{kbQuestions.q1}</label>
                   <textarea
                     rows={2}
                     value={qaOffer}
                     onChange={(e) => setQaOffer(e.target.value)}
-                    placeholder="e.g. Reels editing, presets, coaching, or clothing..."
+                    placeholder={kbQuestions.p1}
                     className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-zinc-600">2. Your prices & delivery time?</label>
+                  <label className="text-[11px] font-semibold text-zinc-600">{kbQuestions.q2}</label>
                   <textarea
                     rows={2}
                     value={qaPrice}
                     onChange={(e) => setQaPrice(e.target.value)}
-                    placeholder="e.g. ₹499/Reel, ₹4,999 monthly pack, 24-48 hours..."
+                    placeholder={kbQuestions.p2}
                     className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-zinc-600">3. How can people order or contact you?</label>
+                  <label className="text-[11px] font-semibold text-zinc-600">{kbQuestions.q3}</label>
                   <textarea
                     rows={2}
                     value={qaOrder}
                     onChange={(e) => setQaOrder(e.target.value)}
-                    placeholder="e.g. DM your requirements, UPI payment, or booking link..."
+                    placeholder={kbQuestions.p3}
                     className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-xs"
                   />
                 </div>
