@@ -505,9 +505,9 @@ export function BrandLandingPage() {
         </div>
       </section>
 
-      {/* 7. Final CTA + Clean Footer */}
-      <footer className="bg-zinc-950 text-white py-16">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-12">
+      {/* 7. Final CTA + Full Multi-Column Footer */}
+      <footer className="bg-[#09090B] text-white pt-16 pb-8">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-14">
           <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-gradient-to-r from-[#E1306C] to-[#F77737] p-8 sm:p-10 text-white">
             <div className="space-y-2 max-w-xl">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/90">
@@ -526,22 +526,107 @@ export function BrandLandingPage() {
             </Link>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-zinc-400">
-            <div className="flex items-center gap-2">
-              <MessageCircle className="h-4 w-4 text-rose-400" />
-              <span>© 2027 InstaPilot AI. Built for Instagram Creators &amp; Brands.</span>
+          {/* Multi-Column Brand & Navigation Grid */}
+          <div className="grid gap-10 lg:grid-cols-12 pt-4">
+            <div className="lg:col-span-4 space-y-4">
+              <div className="flex items-center gap-2.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/logo.jpg" alt="InstaPilot AI" className="h-8 w-8 rounded-lg object-cover" />
+                <span className="text-base font-extrabold tracking-tight text-white">INSTAPILOT</span>
+              </div>
+              <p className="text-sm font-bold text-white">
+                More clicks, leads &amp; sales from Instagram.
+              </p>
+              <p className="text-xs text-zinc-400 leading-relaxed max-w-xs">
+                AI-native Instagram automation that turns Reel comments, story replies, and DMs into instant
+                replies, captured CRM leads, and scheduled Reels—on autopilot.
+              </p>
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-zinc-300">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                Official Meta Graph API v21.0
+              </div>
             </div>
-            <div className="flex items-center gap-5">
-              <Link href="/privacy" className="hover:text-white">
-                Privacy
-              </Link>
-              <Link href="/terms" className="hover:text-white">
-                Terms
-              </Link>
-              <Link href="/data-deletion" className="hover:text-white">
-                Data Deletion
-              </Link>
+
+            <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-8 text-xs">
+              <div className="space-y-3">
+                <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  Product
+                </div>
+                <ul className="space-y-2 text-zinc-400">
+                  <li><a href="#triggers" className="hover:text-white transition">Comment-to-DM</a></li>
+                  <li><a href="#triggers" className="hover:text-white transition">Story Replies</a></li>
+                  <li><a href="#upgraded" className="hover:text-white transition">AI DM Agent</a></li>
+                  <li><Link href="/reels" className="hover:text-white transition">Reels Studio</Link></li>
+                  <li><Link href="/inbox" className="hover:text-white transition">Unified Inbox</Link></li>
+                  <li><Link href="/leads" className="hover:text-white transition">Contacts &amp; CRM</Link></li>
+                  <li><Link href="/analytics" className="hover:text-white transition">Analytics &amp; Radar</Link></li>
+                </ul>
+              </div>
+
+              <div className="space-y-3">
+                <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  Solutions
+                </div>
+                <ul className="space-y-2 text-zinc-400">
+                  <li><a href="#upgraded" className="hover:text-white transition">Content Creators</a></li>
+                  <li><a href="#upgraded" className="hover:text-white transition">Video Editors</a></li>
+                  <li><a href="#upgraded" className="hover:text-white transition">Coaches &amp; Courses</a></li>
+                  <li><a href="#upgraded" className="hover:text-white transition">E-commerce Brands</a></li>
+                  <li><a href="#upgraded" className="hover:text-white transition">Social Agencies</a></li>
+                  <li><a href="#upgraded" className="hover:text-white transition">Affiliate Marketers</a></li>
+                </ul>
+              </div>
+
+              <div className="space-y-3">
+                <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  Use Cases
+                </div>
+                <ul className="space-y-2 text-zinc-400">
+                  <li><a href="#triggers" className="hover:text-white transition">Send Links in DMs</a></li>
+                  <li><a href="#upgraded" className="hover:text-white transition">Anti-Spam Replies</a></li>
+                  <li><a href="#upgraded" className="hover:text-white transition">Follow Gate Links</a></li>
+                  <li><a href="#upgraded" className="hover:text-white transition">AI Viral Score</a></li>
+                  <li><a href="#upgraded" className="hover:text-white transition">Capture Pricing Leads</a></li>
+                  <li><a href="#how-it-works" className="hover:text-white transition">3-Step Setup →</a></li>
+                </ul>
+              </div>
+
+              <div className="space-y-3">
+                <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  Company &amp; Legal
+                </div>
+                <ul className="space-y-2 text-zinc-400">
+                  <li><Link href="/login" className="hover:text-white transition">Get Started Free</Link></li>
+                  <li><Link href="/login" className="hover:text-white transition">Sign In</Link></li>
+                  <li><a href="#faq" className="hover:text-white transition">FAQ</a></li>
+                  <li><Link href="/privacy" className="hover:text-white transition">Privacy Policy</Link></li>
+                  <li><Link href="/terms" className="hover:text-white transition">Terms of Service</Link></li>
+                  <li><Link href="/data-deletion" className="hover:text-white transition">Data Deletion</Link></li>
+                </ul>
+              </div>
             </div>
+          </div>
+
+          {/* Bottom Legal & Meta Disclaimer Bar */}
+          <div className="grid gap-6 border-t border-white/10 pt-8 md:grid-cols-12 text-[11px] text-zinc-500">
+            <div className="md:col-span-5 space-y-2">
+              <div className="font-semibold text-zinc-300">© 2027 InstaPilot AI. All rights reserved.</div>
+              <div className="flex flex-wrap items-center gap-4">
+                <Link href="/privacy" className="hover:text-zinc-300">Privacy</Link>
+                <Link href="/terms" className="hover:text-zinc-300">Terms</Link>
+                <Link href="/data-deletion" className="hover:text-zinc-300">Data Deletion</Link>
+              </div>
+            </div>
+            <div className="md:col-span-7 leading-relaxed">
+              Instagram is a trademark of Meta Platforms, Inc. InstaPilot AI is not affiliated with or endorsed by
+              Meta Platforms, Inc. InstaPilot AI uses Instagram&apos;s official Graph API and respects Meta&apos;s
+              24-hour messaging window and community guidelines.
+            </div>
+          </div>
+
+          {/* Subtle Oversized Watermark */}
+          <div className="select-none overflow-hidden text-center text-[13vw] font-black leading-none tracking-tighter text-white/[0.04]">
+            INSTAPILOT
           </div>
         </div>
       </footer>
