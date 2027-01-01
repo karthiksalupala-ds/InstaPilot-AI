@@ -96,7 +96,7 @@ class Message(Base):
     conversation_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False
     )
-    external_message_id: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
+    external_message_id: Mapped[str | None] = mapped_column(String(512), unique=True, nullable=True)
     sender_type: Mapped[str] = mapped_column(String(16), nullable=False)
     message_type: Mapped[str] = mapped_column(String(24), default="text", nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
