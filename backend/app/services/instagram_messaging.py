@@ -58,7 +58,26 @@ class MetaInstagramMessagingClient:
         text: str,
         button_title: str | None = None,
         button_url: str | None = None,
+        postback_payload: str | None = None,
     ) -> dict[str, Any]:
+        if postback_payload and postback_payload.strip():
+            title = (button_title or "I'm Following").strip()[:20]
+            return {
+                "attachment": {
+                    "type": "template",
+                    "payload": {
+                        "template_type": "button",
+                        "text": text,
+                        "buttons": [
+                            {
+                                "type": "postback",
+                                "title": title,
+                                "payload": postback_payload.strip(),
+                            }
+                        ],
+                    },
+                }
+            }
         if button_url and button_url.strip():
             title = (button_title or "Open Link").strip()[:20]
             return {
@@ -87,6 +106,7 @@ class MetaInstagramMessagingClient:
         access_token: str,
         button_title: str | None = None,
         button_url: str | None = None,
+        postback_payload: str | None = None,
     ) -> dict[str, Any]:
         """Send a standard Instagram DM within the 24-hour messaging window."""
         return await self._post(
@@ -94,7 +114,7 @@ class MetaInstagramMessagingClient:
             access_token=access_token,
             json={
                 "recipient": {"id": recipient_igsid},
-                "message": self._build_message_payload(text, button_title, button_url),
+                "message": self._build_message_payload(text, button_title, button_url, postback_payload),
             },
         )
 
@@ -106,6 +126,7 @@ class MetaInstagramMessagingClient:
         access_token: str,
         button_title: str | None = None,
         button_url: str | None = None,
+        postback_payload: str | None = None,
     ) -> dict[str, Any]:
         """Send a single Private Reply DM referencing a comment_id (7-day window)."""
         return await self._post(
@@ -113,7 +134,7 @@ class MetaInstagramMessagingClient:
             access_token=access_token,
             json={
                 "recipient": {"comment_id": comment_id},
-                "message": self._build_message_payload(text, button_title, button_url),
+                "message": self._build_message_payload(text, button_title, button_url, postback_payload),
             },
         )
 

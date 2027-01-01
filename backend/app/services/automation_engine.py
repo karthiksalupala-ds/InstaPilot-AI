@@ -62,8 +62,47 @@ async def evaluate_automation_rules(
 
     executed_actions: list[str] = []
     comment_id = str((message.metadata_json or {}).get("comment_id", ""))
+    postback_payload = str((message.metadata_json or {}).get("postback_payload", ""))
     sent_private_reply = False
     sent_public_reply = False
+
+    # Handle "I'm Following" postback tap to unlock gated link DM
+    if access_token and conversation.channel == "dm" and postback_payload.startswith("FOLLOW_CHECK:"):
+        target_rule_id = postback_payload.split(":", 1)[1].strip()
+        gated_rule = next((r for r in rules if str(r.id) == target_rule_id), None)
+        if gated_rule is not None:
+            gated_actions = gated_rule.actions or {}
+            dm_text = gated_actions.get("private_reply_dm") or gated_actions.get("auto_reply_dm")
+            if isinstance(dm_text, str) and dm_text.strip():
+                link_url = gated_actions.get("link_url")
+                button_title = gated_actions.get("button_title")
+                btn_url = link_url.strip() if isinstance(link_url, str) and link_url.strip() else None
+                btn_title = button_title.strip() if isinstance(button_title, str) and button_title.strip() else None
+                base_dm = dm_text.strip()
+                saved_dm = f"{base_dm}\n\n{btn_url}" if btn_url and btn_url not in base_dm else base_dm
+                await messaging_client.send_dm(
+                    ig_user_id=account.ig_user_id,
+                    recipient_igsid=customer.ig_scoped_user_id,
+                    text=base_dm,
+                    access_token=access_token,
+                    button_title=btn_title,
+                    button_url=btn_url,
+                )
+                db.add(
+                    Message(
+                        workspace_id=account.workspace_id,
+                        instagram_account_id=account.id,
+                        conversation_id=conversation.id,
+                        sender_type="ai_agent",
+                        message_type="text",
+                        content=saved_dm,
+                        delivery_status="sent",
+                        metadata_json={"rule_id": str(gated_rule.id), "unlocked_follow_gate": True},
+                    )
+                )
+                executed_actions.append(f"rule:{gated_rule.id}:follow_gate_unlocked")
+                await db.commit()
+                return executed_actions
 
     # Prefer post/reel-specific rules over generic "All Posts" rules
     sorted_rules = sorted(
@@ -93,6 +132,33 @@ async def evaluate_automation_rules(
 
             private_dm_text = actions.get("private_reply_dm")
             if not sent_private_reply and isinstance(private_dm_text, str) and private_dm_text.strip():
+                require_follow = bool((rule.conditions or {}).get("require_follow"))
+                if require_follow:
+                    gate_text = f"Follow @{account.ig_username} first, then tap below to unlock your link!"
+                    await messaging_client.send_private_reply(
+                        ig_user_id=account.ig_user_id,
+                        comment_id=comment_id,
+                        text=gate_text,
+                        access_token=access_token,
+                        button_title="I'm Following ✓",
+                        postback_payload=f"FOLLOW_CHECK:{rule.id}",
+                    )
+                    db.add(
+                        Message(
+                            workspace_id=account.workspace_id,
+                            instagram_account_id=account.id,
+                            conversation_id=conversation.id,
+                            sender_type="ai_agent",
+                            message_type="text",
+                            content=gate_text,
+                            delivery_status="sent",
+                            metadata_json={"rule_id": str(rule.id), "follow_gate": True},
+                        )
+                    )
+                    sent_private_reply = True
+                    executed_actions.append(f"rule:{rule.id}:follow_gate_dm")
+                    continue
+
                 link_url = actions.get("link_url")
                 button_title = actions.get("button_title")
                 btn_url = link_url.strip() if isinstance(link_url, str) and link_url.strip() else None

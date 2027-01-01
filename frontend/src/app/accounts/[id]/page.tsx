@@ -45,7 +45,7 @@ interface RuleRow {
   name: string;
   trigger_type: string;
   is_enabled: boolean;
-  conditions?: { keywords?: string[]; media_id?: string; media_ids?: string[] };
+  conditions?: { keywords?: string[]; media_id?: string; media_ids?: string[]; require_follow?: boolean };
   actions?: {
     private_reply_dm?: string;
     auto_reply_dm?: string;
@@ -133,6 +133,7 @@ export default function AccountHubPage() {
   const [buttonTitle, setButtonTitle] = useState("Open Link");
   const [linkUrl, setLinkUrl] = useState("");
   const [publicCommentReply, setPublicCommentReply] = useState("Sent you a DM! 🙌");
+  const [requireFollow, setRequireFollow] = useState(false);
   const [savingRule, setSavingRule] = useState(false);
 
   // DM Automation: AI Agent + DM Keyword Rules
@@ -213,6 +214,7 @@ export default function AccountHubPage() {
     setButtonTitle(rule.actions?.button_title || "Open Link");
     setLinkUrl(rule.actions?.link_url || "");
     setPublicCommentReply(rule.actions?.public_comment_reply || "");
+    setRequireFollow(Boolean(rule.conditions?.require_follow));
   }
 
   function toggleMediaSelection(mediaId: string) {
@@ -245,6 +247,7 @@ export default function AccountHubPage() {
     setStatusMsg(null);
     const conditionsPayload = {
       keywords,
+      ...(requireFollow ? { require_follow: true } : {}),
       ...(allMediaMode
         ? {}
         : selectedMediaIds.length === 1
@@ -685,7 +688,14 @@ export default function AccountHubPage() {
                           {keywords[0] || "LINK"}
                         </span>
                       </div>
-                      <div className="text-center text-[10px] text-zinc-500">9:08 AM</div>
+                      {requireFollow && (
+                        <div className="rounded-2xl bg-zinc-800 px-3 py-2 text-[11px] text-zinc-100 space-y-1.5">
+                          <div>Follow @{account?.ig_username || "you"} first, then tap below!</div>
+                          <div className="rounded-lg bg-zinc-900 py-1 text-center font-bold text-white border border-zinc-700">
+                            I&apos;m Following ✓
+                          </div>
+                        </div>
+                      )}
                       <div className="rounded-2xl bg-zinc-800 px-3 py-2 text-xs text-zinc-100 space-y-2">
                         <div>{replyText || "Set up a message..."}</div>
                         {linkUrl.trim() && (
@@ -938,6 +948,18 @@ export default function AccountHubPage() {
                 placeholder="Public comment reply (e.g. Sent you a DM!)"
                 className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
               />
+              <label className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 cursor-pointer">
+                <div>
+                  <div className="text-xs font-semibold text-zinc-900">Require Follow Before Link</div>
+                  <div className="text-[10px] text-zinc-500">Ask commenter to follow you &amp; tap &ldquo;I&apos;m Following ✓&rdquo; first</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={requireFollow}
+                  onChange={(e) => setRequireFollow(e.target.checked)}
+                  className="h-4 w-4 accent-zinc-950"
+                />
+              </label>
             </div>
 
             <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs space-y-2">

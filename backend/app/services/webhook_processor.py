@@ -33,8 +33,32 @@ def extract_normalized_events(payload: dict[str, Any]) -> list[NormalizedWebhook
     for entry in payload.get("entry", []):
         entry_id = str(entry.get("id", ""))
 
-        # 1. Direct Messages & story replies
+        # 1. Direct Messages, story replies & postback button taps
         for msg_event in entry.get("messaging", []):
+            postback = msg_event.get("postback")
+            if postback and isinstance(postback, dict):
+                sender_id = str(msg_event.get("sender", {}).get("id", ""))
+                recipient_id = str(msg_event.get("recipient", {}).get("id", entry_id))
+                pb_mid = str(postback.get("mid") or f"pb:{sender_id}:{msg_event.get('timestamp', '')}")
+                if sender_id and sender_id != recipient_id:
+                    events.append(
+                        NormalizedWebhookEvent(
+                            ig_account_user_id=recipient_id,
+                            external_event_id=pb_mid,
+                            sender_ig_id=sender_id,
+                            sender_username=None,
+                            channel="dm",
+                            message_type="postback",
+                            content=str(postback.get("title") or "Button tapped"),
+                            media_url=None,
+                            metadata={
+                                "postback_payload": str(postback.get("payload") or ""),
+                                "raw_timestamp": msg_event.get("timestamp"),
+                            },
+                        )
+                    )
+                continue
+
             message = msg_event.get("message")
             if not message or message.get("is_echo"):
                 continue
