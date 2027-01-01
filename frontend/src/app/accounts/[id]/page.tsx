@@ -87,71 +87,6 @@ const TONE_PRESETS = [
   { id: "direct", label: "Short & Direct" },
 ];
 
-const KB_QUESTIONS_BY_ROLE: Record<
-  string,
-  {
-    q1: string;
-    p1: string;
-    q2: string;
-    p2: string;
-    q3: string;
-    p3: string;
-    exTitle: string;
-    ex1: string;
-    ex2: string;
-    ex3: string;
-  }
-> = {
-  creator: {
-    q1: "1. What content do you create & what do followers ask most?",
-    p1: "e.g. CapCut/Premiere edits, camera gear, apps used, or free presets...",
-    q2: "2. Brand collabs, promo rates, or free links you share?",
-    p2: "e.g. Paid promotions open, Reel collab rate, or Linktree for free LUTs...",
-    q3: "3. Where should brands or followers contact you?",
-    p3: "e.g. Email collabs@..., YouTube channel, or DM 'COLLAB'...",
-    exTitle: "Creator FAQ & Collab Info",
-    ex1: "I create cinematic Reels & edits using Premiere Pro, After Effects, and CapCut.",
-    ex2: "Free LUTs & presets are on https://pilotgram.vercel.app. Paid Reel collabs & promos are open.",
-    ex3: "For brand deals or custom edits, DM your brief or email collabs@jarvisedits.in.",
-  },
-  store: {
-    q1: "1. What products do you sell?",
-    p1: "e.g. Oversized tees, hoodies, handmade jewelry...",
-    q2: "2. Prices, shipping & return policy?",
-    p2: "e.g. Starting at ₹799, free shipping over ₹999, 7-day exchange...",
-    q3: "3. How can customers place an order?",
-    p3: "e.g. Order on our website link or COD via DM...",
-    exTitle: "Store Catalog & Shipping FAQ",
-    ex1: "We sell heavyweight oversized t-shirts and hoodies in sizes S to XXL.",
-    ex2: "Tees start at ₹799, Hoodies at ₹1,499. Free shipping over ₹999, 7-day easy exchange.",
-    ex3: "Order online with UPI, Cards, or Cash on Delivery.",
-  },
-  agency: {
-    q1: "1. What services or coaching do you offer?",
-    p1: "e.g. Reels editing packages, social media management, 1:1 coaching...",
-    q2: "2. Packages, pricing & turnaround time?",
-    p2: "e.g. ₹499/Reel, ₹4,999/month (12 Reels), 24-48h delivery...",
-    q3: "3. How can clients book a call or get started?",
-    p3: "e.g. DM your project details or book a discovery call...",
-    exTitle: "Services & Packages FAQ",
-    ex1: "We offer done-for-you Reels & Shorts editing, color grading, and dynamic captions.",
-    ex2: "₹499 per Reel or ₹4,999/month for 12 Reels. 24-48 hour turnaround with 2 free revisions.",
-    ex3: "Share your raw Google Drive footage link in DM or book a call.",
-  },
-  support: {
-    q1: "1. Top questions & troubleshooting steps?",
-    p1: "e.g. Password reset, order tracking, download instructions...",
-    q2: "2. Refund policy & support hours?",
-    p2: "e.g. Mon-Sat 10 AM - 7 PM IST, 14-day refund policy...",
-    q3: "3. How should urgent issues reach a human?",
-    p3: "e.g. Reply 'HUMAN' or email support@...",
-    exTitle: "Customer Support FAQ",
-    ex1: "Order tracking links are emailed within 24 hours of dispatch.",
-    ex2: "Support hours: Mon-Sat 10 AM to 7 PM IST. 14-day refund on unused items.",
-    ex3: "Type 'human' anytime in DM to reach a live team member.",
-  },
-};
-
 const DM_PRESETS = [
   {
     label: "Send Pricing",
@@ -212,17 +147,12 @@ export default function AccountHubPage() {
   const [dmButtonTitle, setDmButtonTitle] = useState("View Details");
   const [dmLinkUrl, setDmLinkUrl] = useState("");
 
-  // Knowledge Base (Quick Q&A | Website URL | Upload PDF)
+  // Knowledge Base (Drop Anything: PDF, URL, or Text)
   const [docs, setDocs] = useState<KbDoc[]>([]);
-  const [kbMode, setKbMode] = useState<"qa" | "url" | "pdf">("qa");
   const [kbTitle, setKbTitle] = useState("");
-  const [qaOffer, setQaOffer] = useState("");
-  const [qaPrice, setQaPrice] = useState("");
-  const [qaOrder, setQaOrder] = useState("");
-  const [kbUrl, setKbUrl] = useState("");
+  const [kbInput, setKbInput] = useState("");
   const [kbPdfFile, setKbPdfFile] = useState<File | null>(null);
   const [savingKb, setSavingKb] = useState(false);
-  const kbQuestions = KB_QUESTIONS_BY_ROLE[rolePreset] || KB_QUESTIONS_BY_ROLE.creator;
 
   async function refreshAll() {
     const auth = getStoredAuth();
@@ -498,57 +428,15 @@ export default function AccountHubPage() {
       setStatusMsg("Please sign in first.");
       return;
     }
+    const trimmed = kbInput.trim();
+    if (!kbPdfFile && !trimmed) {
+      setStatusMsg("Paste a link, drop a PDF, or write a note first.");
+      return;
+    }
     setSavingKb(true);
     setStatusMsg(null);
     try {
-      if (kbMode === "qa") {
-        if (!qaOffer.trim() && !qaPrice.trim() && !qaOrder.trim()) {
-          setStatusMsg("Please fill at least one answer in Quick Q&A.");
-          return;
-        }
-        const compiled = [
-          qaOffer.trim() ? `${kbQuestions.q1}\n${qaOffer.trim()}` : "",
-          qaPrice.trim() ? `${kbQuestions.q2}\n${qaPrice.trim()}` : "",
-          qaOrder.trim() ? `${kbQuestions.q3}\n${qaOrder.trim()}` : "",
-        ]
-          .filter(Boolean)
-          .join("\n\n");
-        await apiFetch(`/accounts/${accountId}/knowledge/documents`, {
-          ...auth,
-          method: "POST",
-          body: JSON.stringify({
-            source_type: "faq",
-            title: kbTitle.trim() || "Business Info & Pricing",
-            raw_content: compiled,
-          }),
-        });
-        setKbTitle("");
-        setQaOffer("");
-        setQaPrice("");
-        setQaOrder("");
-        setStatusMsg("Business Q&A saved to Knowledge Base!");
-      } else if (kbMode === "url") {
-        if (!kbUrl.trim()) {
-          setStatusMsg("Please enter a valid website or Linktree URL.");
-          return;
-        }
-        await apiFetch(`/accounts/${accountId}/knowledge/documents`, {
-          ...auth,
-          method: "POST",
-          body: JSON.stringify({
-            source_type: "website_url",
-            title: kbTitle.trim() || kbUrl.trim(),
-            source_url: kbUrl.trim(),
-          }),
-        });
-        setKbTitle("");
-        setKbUrl("");
-        setStatusMsg("Website URL queued for AI scanning!");
-      } else {
-        if (!kbPdfFile) {
-          setStatusMsg("Please select a PDF file to upload.");
-          return;
-        }
+      if (kbPdfFile) {
         const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
         const form = new FormData();
         form.append("title", kbTitle.trim() || kbPdfFile.name.replace(/\.pdf$/i, ""));
@@ -565,13 +453,37 @@ export default function AccountHubPage() {
           const err = await resp.json().catch(() => ({}));
           throw new Error(err.detail || `PDF upload failed (${resp.status})`);
         }
-        setKbTitle("");
         setKbPdfFile(null);
-        setStatusMsg("PDF uploaded & queued for AI indexing!");
+        setStatusMsg("PDF uploaded & synced to AI!");
+      } else if (/^https?:\/\/\S+$/i.test(trimmed)) {
+        await apiFetch(`/accounts/${accountId}/knowledge/documents`, {
+          ...auth,
+          method: "POST",
+          body: JSON.stringify({
+            source_type: "website_url",
+            title: kbTitle.trim() || trimmed.replace(/^https?:\/\//i, "").slice(0, 60),
+            source_url: trimmed,
+          }),
+        });
+        setKbInput("");
+        setStatusMsg("Link queued for AI scanning!");
+      } else {
+        await apiFetch(`/accounts/${accountId}/knowledge/documents`, {
+          ...auth,
+          method: "POST",
+          body: JSON.stringify({
+            source_type: "manual_text",
+            title: kbTitle.trim() || trimmed.slice(0, 48),
+            raw_content: trimmed,
+          }),
+        });
+        setKbInput("");
+        setStatusMsg("Added to AI Knowledge!");
       }
+      setKbTitle("");
       await refreshAll();
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : "Failed to save knowledge document");
+      setStatusMsg(err instanceof Error ? err.message : "Failed to save knowledge");
     } finally {
       setSavingKb(false);
     }
@@ -1218,148 +1130,62 @@ export default function AccountHubPage() {
       )}
 
       {tab === "knowledge" && (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-6 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-zinc-950">Teach AI about @{account?.ig_username}</h3>
-                <p className="text-xs text-zinc-500">Answer 3 quick questions, paste a website link, or upload a PDF.</p>
-              </div>
-              {kbMode === "qa" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setKbTitle(kbQuestions.exTitle);
-                    setQaOffer(kbQuestions.ex1);
-                    setQaPrice(kbQuestions.ex2);
-                    setQaOrder(kbQuestions.ex3);
-                  }}
-                  className="rounded-full bg-zinc-100 px-3 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-200"
-                >
-                  Fill Example
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-zinc-100 p-1">
-              {(
-                [
-                  { id: "qa", label: "Quick Q&A" },
-                  { id: "url", label: "Website / Link" },
-                  { id: "pdf", label: "Upload PDF" },
-                ] as const
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setKbMode(m.id)}
-                  className={`rounded-lg py-1.5 text-xs font-semibold transition ${
-                    kbMode === m.id ? "bg-white text-zinc-950 shadow-xs" : "text-zinc-600 hover:text-zinc-950"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
+        <div className="grid gap-6 lg:grid-cols-12 items-start">
+          <div className="lg:col-span-6 rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-zinc-950">Teach AI about @{account?.ig_username}</h3>
+              <p className="text-xs text-zinc-500">
+                Paste a link, drop a PDF, or write any notes/FAQs — we auto-detect the source type.
+              </p>
             </div>
 
             <input
               type="text"
               value={kbTitle}
               onChange={(e) => setKbTitle(e.target.value)}
-              placeholder={kbMode === "pdf" ? "Document Title (optional)" : "Title (e.g. Packages & FAQ)"}
-              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
+              placeholder="Title (optional, e.g. Pricing / Collab Info)"
+              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs"
             />
 
-            {kbMode === "qa" && (
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-1.5">
-                  {ROLE_PRESETS.map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => setRolePreset(r.id)}
-                      className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-                        rolePreset === r.id
-                          ? "bg-zinc-950 text-white"
-                          : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
-                      }`}
-                    >
-                      {r.label}
-                    </button>
-                  ))}
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-zinc-600">{kbQuestions.q1}</label>
-                  <textarea
-                    rows={2}
-                    value={qaOffer}
-                    onChange={(e) => setQaOffer(e.target.value)}
-                    placeholder={kbQuestions.p1}
-                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-zinc-600">{kbQuestions.q2}</label>
-                  <textarea
-                    rows={2}
-                    value={qaPrice}
-                    onChange={(e) => setQaPrice(e.target.value)}
-                    placeholder={kbQuestions.p2}
-                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-zinc-600">{kbQuestions.q3}</label>
-                  <textarea
-                    rows={2}
-                    value={qaOrder}
-                    onChange={(e) => setQaOrder(e.target.value)}
-                    placeholder={kbQuestions.p3}
-                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-xs"
-                  />
-                </div>
-              </div>
-            )}
+            <textarea
+              rows={5}
+              value={kbInput}
+              onChange={(e) => setKbInput(e.target.value)}
+              placeholder="Paste a website/Linktree URL (https://...) OR type your info, FAQs, rates, or instructions..."
+              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 text-xs leading-relaxed"
+            />
 
-            {kbMode === "url" && (
-              <div className="space-y-2">
-                <label className="text-[11px] font-semibold text-zinc-600">
-                  Website, Linktree, Notion, or Portfolio URL
-                </label>
+            <div
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const f = e.dataTransfer.files?.[0];
+                if (f && f.name.toLowerCase().endsWith(".pdf")) setKbPdfFile(f);
+              }}
+              className="flex items-center justify-between rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-4 py-3"
+            >
+              <label className="flex-1 cursor-pointer text-xs text-zinc-600">
+                <span className="font-semibold text-zinc-900">
+                  {kbPdfFile ? `📄 ${kbPdfFile.name}` : "Drop a PDF here or click to browse"}
+                </span>
+                <span className="ml-2 text-[11px] text-zinc-400">(max 10 MB)</span>
                 <input
-                  type="url"
-                  value={kbUrl}
-                  onChange={(e) => setKbUrl(e.target.value)}
-                  placeholder="https://yourwebsite.com or https://linktr.ee/yourname"
-                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-xs"
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={(e) => setKbPdfFile(e.target.files?.[0] || null)}
+                  className="hidden"
                 />
-                <p className="text-[11px] text-zinc-400">
-                  Our AI automatically scans the page and learns your services, prices, and links.
-                </p>
-              </div>
-            )}
-
-            {kbMode === "pdf" && (
-              <div className="space-y-2">
-                <label className="text-[11px] font-semibold text-zinc-600">
-                  Upload Rate Card, Brochure, or FAQ PDF (max 10 MB)
-                </label>
-                <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-zinc-300 bg-zinc-50 p-6 text-center transition hover:border-zinc-500">
-                  <span className="text-xs font-semibold text-zinc-800">
-                    {kbPdfFile ? kbPdfFile.name : "Click to choose a PDF file"}
-                  </span>
-                  <span className="mt-1 text-[11px] text-zinc-400">
-                    AI extracts all text from your PDF so it can answer DM questions accurately.
-                  </span>
-                  <input
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    onChange={(e) => setKbPdfFile(e.target.files?.[0] || null)}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-            )}
+              </label>
+              {kbPdfFile && (
+                <button
+                  type="button"
+                  onClick={() => setKbPdfFile(null)}
+                  className="text-xs font-semibold text-zinc-500 hover:text-rose-600"
+                >
+                  Clear ×
+                </button>
+              )}
+            </div>
 
             <button
               type="button"
@@ -1367,32 +1193,44 @@ export default function AccountHubPage() {
               onClick={() => void addKbDocument()}
               className="w-full rounded-full bg-[#c8ff00] py-2.5 text-xs font-bold text-zinc-950 hover:bg-[#b8f000] disabled:opacity-50"
             >
-              {savingKb
-                ? "Saving..."
-                : kbMode === "url"
-                  ? "Scan & Save Website"
-                  : kbMode === "pdf"
-                    ? "Upload & Train AI on PDF"
-                    : "Save to Knowledge Base"}
+              {savingKb ? "Adding..." : "+ Add to AI"}
             </button>
           </div>
 
-          <div className="lg:col-span-6 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
-            <h3 className="text-sm font-bold text-zinc-950">Uploaded Documents ({docs.length})</h3>
+          <div className="lg:col-span-6 rounded-2xl border border-zinc-200 bg-white p-6 shadow-xs space-y-3">
+            <h3 className="text-sm font-bold text-zinc-950">Your AI Sources ({docs.length})</h3>
             {docs.length === 0 ? (
-              <div className="text-xs text-zinc-400">No documents uploaded yet for this account.</div>
+              <div className="rounded-xl border border-dashed border-zinc-200 py-10 text-center text-xs text-zinc-400">
+                No sources added yet. Drop a PDF, paste a URL, or write a note on the left.
+              </div>
             ) : (
-              docs.map((d) => (
-                <div key={d.id} className="flex items-center justify-between rounded-xl bg-zinc-50 px-3.5 py-2.5 text-xs">
-                  <div>
-                    <div className="font-semibold text-zinc-900">{d.title}</div>
-                    <div className="text-[10px] text-zinc-500">{d.source_type} • {d.status}</div>
+              docs.map((d) => {
+                const badge =
+                  d.source_type === "pdf" ? "PDF" : d.source_type === "website_url" ? "Link" : "Note";
+                const ready = d.status === "indexed";
+                return (
+                  <div key={d.id} className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 px-3.5 py-2.5 text-xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="rounded-md bg-zinc-200/80 px-2 py-0.5 text-[10px] font-bold text-zinc-700">
+                        {badge}
+                      </span>
+                      <span className="font-semibold text-zinc-900 truncate">{d.title}</span>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span
+                        className={`text-[11px] font-semibold ${
+                          ready ? "text-emerald-600" : "text-amber-600"
+                        }`}
+                      >
+                        {ready ? "Ready ✓" : "Syncing..."}
+                      </span>
+                      <button type="button" onClick={() => deleteKbDoc(d.id)} className="text-zinc-400 hover:text-rose-600">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                  <button type="button" onClick={() => deleteKbDoc(d.id)} className="text-zinc-400 hover:text-rose-600">
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
