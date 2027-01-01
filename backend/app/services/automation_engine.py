@@ -20,11 +20,14 @@ def _rule_matches(rule: AutomationRule, message: Message, channel: str) -> bool:
     if req_channel and req_channel != channel:
         return False
 
+    req_media_ids = conditions.get("media_ids")
     req_media_id = conditions.get("media_id")
-    if req_media_id and str(req_media_id) != "all":
-        msg_media_id = str((message.metadata_json or {}).get("media_id") or "")
-        if msg_media_id != str(req_media_id):
+    msg_media_id = str((message.metadata_json or {}).get("media_id") or "")
+    if isinstance(req_media_ids, list) and req_media_ids:
+        if msg_media_id not in {str(mid) for mid in req_media_ids}:
             return False
+    elif req_media_id and str(req_media_id) != "all" and msg_media_id != str(req_media_id):
+        return False
 
     keywords = conditions.get("keywords", [])
     if isinstance(keywords, list) and keywords:

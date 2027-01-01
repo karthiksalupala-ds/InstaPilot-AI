@@ -26,7 +26,12 @@ interface RuleRow {
   name: string;
   trigger_type: string;
   is_enabled: boolean;
-  conditions?: { keywords?: string[]; media_id?: string };
+  conditions?: { keywords?: string[]; media_id?: string; media_ids?: string[] };
+  actions?: {
+    private_reply_dm?: string;
+    link_url?: string;
+    public_comment_reply?: string;
+  };
 }
 
 const TEMPLATES = [
@@ -73,7 +78,9 @@ export default function AutomationPage() {
   const [media, setMedia] = useState<IgMediaItem[]>([]);
   const [loadingMedia, setLoadingMedia] = useState(false);
   const [mediaFilter, setMediaFilter] = useState<"all" | "reels" | "posts">("all");
-  const [selectedMediaId, setSelectedMediaId] = useState<string>("all");
+  const [selectedMediaIds, setSelectedMediaIds] = useState<string[]>([]);
+  const [allMediaMode, setAllMediaMode] = useState<boolean>(true);
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [rules, setRules] = useState<RuleRow[]>([]);
 
   const [name, setName] = useState("Send link on keyword");
@@ -97,7 +104,7 @@ export default function AutomationPage() {
     if (!auth || !accId) return;
     setLoadingMedia(true);
     try {
-      const items = await apiFetch<IgMediaItem[]>(`/instagram/accounts/${accId}/media?limit=12`, auth);
+      const items = await apiFetch<IgMediaItem[]>(`/instagram/accounts/${accId}/media?limit=60`, auth);
       setMedia(items);
     } catch {
       setMedia([]);
@@ -112,7 +119,10 @@ export default function AutomationPage() {
     const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
     const qAcc = params?.get("accountId") || "";
     const qMedia = params?.get("mediaId") || "";
-    if (qMedia) setSelectedMediaId(qMedia);
+    if (qMedia && qMedia !== "all") {
+      setAllMediaMode(false);
+      setSelectedMediaIds([qMedia]);
+    }
 
     apiFetch<IgAccount[]>("/instagram/accounts", auth)
       .then((list) => {
@@ -147,36 +157,109 @@ export default function AutomationPage() {
     setCustomKw("");
   }
 
+  function findRuleForMedia(mediaId: string): RuleRow | undefined {
+    return rules.find(
+      (r) =>
+        r.conditions?.media_id === mediaId ||
+        (Array.isArray(r.conditions?.media_ids) && r.conditions.media_ids.includes(mediaId))
+    );
+  }
+
+  function loadRuleIntoEditor(rule: RuleRow) {
+    setEditingRuleId(rule.id);
+    setName(rule.name);
+    setKeywords(rule.conditions?.keywords?.length ? rule.conditions.keywords : ["link"]);
+    setReplyText(rule.actions?.private_reply_dm || "");
+    setLinkUrl(rule.actions?.link_url || "");
+    setPublicCommentReply(rule.actions?.public_comment_reply || "");
+  }
+
+  function toggleMediaSelection(mediaId: string) {
+    setAllMediaMode(false);
+    setSelectedMediaIds((prev) => {
+      const next = prev.includes(mediaId)
+        ? prev.filter((id) => id !== mediaId)
+        : [...prev, mediaId];
+      if (next.length === 1) {
+        const existing = findRuleForMedia(next[0]);
+        if (existing) {
+          loadRuleIntoEditor(existing);
+        } else {
+          setEditingRuleId(null);
+          setName("Send link on keyword");
+          setLinkUrl("");
+        }
+      } else {
+        setEditingRuleId(null);
+      }
+      return next;
+    });
+  }
+
   async function startAutomation() {
     const auth = getStoredAuth();
     if (!auth || !accountId || !replyText.trim()) return;
+    if (!allMediaMode && selectedMediaIds.length === 0) {
+      setStatusMsg("Please select at least one Reel/Post or choose 'All Posts & Reels'.");
+      return;
+    }
     setSaving(true);
     setStatusMsg(null);
+    const conditionsPayload = {
+      keywords,
+      ...(allMediaMode
+        ? {}
+        : selectedMediaIds.length === 1
+          ? { media_id: selectedMediaIds[0] }
+          : { media_ids: selectedMediaIds }),
+    };
+    const actionsPayload = {
+      private_reply_dm: replyText,
+      ...(linkUrl.trim() ? { link_url: linkUrl.trim() } : {}),
+      ...(publicCommentReply.trim() ? { public_comment_reply: publicCommentReply.trim() } : {}),
+    };
     try {
-      await apiFetch(`/accounts/${accountId}/automation-rules`, {
-        ...auth,
-        method: "POST",
-        body: JSON.stringify({
-          name: name || "Keyword Automation",
-          trigger_type: "comment_received",
-          conditions: {
-            keywords,
-            ...(selectedMediaId !== "all" ? { media_id: selectedMediaId } : {}),
-          },
-          actions: {
-            private_reply_dm: replyText,
-            ...(linkUrl.trim() ? { link_url: linkUrl.trim() } : {}),
-            ...(publicCommentReply.trim() ? { public_comment_reply: publicCommentReply.trim() } : {}),
-          },
-        }),
-      });
+      if (editingRuleId) {
+        await apiFetch(`/accounts/${accountId}/automation-rules/${editingRuleId}`, {
+          ...auth,
+          method: "PATCH",
+          body: JSON.stringify({
+            name: name || "Keyword Automation",
+            conditions: conditionsPayload,
+            actions: actionsPayload,
+          }),
+        });
+        setStatusMsg("Automation rule updated!");
+      } else {
+        await apiFetch(`/accounts/${accountId}/automation-rules`, {
+          ...auth,
+          method: "POST",
+          body: JSON.stringify({
+            name: name || "Keyword Automation",
+            trigger_type: "comment_received",
+            conditions: conditionsPayload,
+            actions: actionsPayload,
+          }),
+        });
+        setStatusMsg("Automation rule saved & live!");
+      }
       await loadRules(accountId);
-      setStatusMsg("Automation rule saved & live!");
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : "Failed to save rule");
     } finally {
       setSaving(false);
     }
+  }
+
+  async function toggleRuleEnabled(rule: RuleRow) {
+    const auth = getStoredAuth();
+    if (!auth || !accountId) return;
+    await apiFetch(`/accounts/${accountId}/automation-rules/${rule.id}`, {
+      ...auth,
+      method: "PATCH",
+      body: JSON.stringify({ is_enabled: !rule.is_enabled }),
+    });
+    await loadRules(accountId);
   }
 
   async function deleteRule(ruleId: string) {
@@ -186,6 +269,7 @@ export default function AutomationPage() {
       ...auth,
       method: "DELETE",
     });
+    if (editingRuleId === ruleId) setEditingRuleId(null);
     await loadRules(accountId);
   }
 
@@ -237,7 +321,7 @@ export default function AutomationPage() {
             className="inline-flex items-center gap-2 rounded-full bg-[#c8ff00] px-5 py-2 text-xs font-bold text-zinc-950 shadow-xs transition hover:bg-[#b8f000] disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5 fill-zinc-950" />
-            {saving ? "Saving..." : "Start Automation"}
+            {saving ? "Saving..." : editingRuleId ? "Update Automation" : "Start Automation"}
           </button>
         </div>
       </div>
@@ -286,22 +370,42 @@ export default function AutomationPage() {
           <div className="lg:col-span-7 rounded-3xl border border-zinc-200 bg-white p-5 shadow-xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-bold text-zinc-950">Instagram Content</h2>
+                <h2 className="text-sm font-bold text-zinc-950">
+                  Instagram Content ({media.length})
+                </h2>
                 <p className="text-xs text-zinc-500">
-                  Select a specific Reel or Post, or apply to all posts.
+                  Click any Reels/Posts to select or unselect, and set unique links per Reel.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedMediaId("all")}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  selectedMediaId === "all"
-                    ? "bg-[#c8ff00] text-zinc-950 shadow-xs"
-                    : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-                }`}
-              >
-                All Posts & Reels
-              </button>
+              <div className="flex items-center gap-2">
+                {selectedMediaIds.length > 0 && !allMediaMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedMediaIds([]);
+                      setEditingRuleId(null);
+                    }}
+                    className="rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-200"
+                  >
+                    Clear ({selectedMediaIds.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAllMediaMode(true);
+                    setSelectedMediaIds([]);
+                    setEditingRuleId(null);
+                  }}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    allMediaMode
+                      ? "bg-[#c8ff00] text-zinc-950 shadow-xs"
+                      : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+                  }`}
+                >
+                  All Posts & Reels
+                </button>
+              </div>
             </div>
 
             {/* Instagram-like Tabs: All / Reels / Posts */}
@@ -350,13 +454,14 @@ export default function AutomationPage() {
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {filteredMedia.map((item) => {
                       const thumb = item.thumbnail_url || item.media_url;
-                      const active = selectedMediaId === item.id;
+                      const active = !allMediaMode && selectedMediaIds.includes(item.id);
+                      const existingRule = findRuleForMedia(item.id);
                       const isReel = item.media_type === "VIDEO";
                       return (
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() => setSelectedMediaId(item.id)}
+                          onClick={() => toggleMediaSelection(item.id)}
                           className={`group relative aspect-[9/14] overflow-hidden rounded-2xl bg-zinc-950 text-left transition-all ${
                             active
                               ? "ring-4 ring-[#c8ff00] scale-[0.99]"
@@ -373,6 +478,17 @@ export default function AutomationPage() {
                             <div className="flex h-full items-center justify-center text-xs text-zinc-400">
                               {item.media_type}
                             </div>
+                          )}
+                          {existingRule && (
+                            <span
+                              className={`absolute left-2.5 top-2.5 rounded-full px-2 py-0.5 text-[10px] font-bold shadow ${
+                                existingRule.is_enabled
+                                  ? "bg-[#c8ff00] text-zinc-950"
+                                  : "bg-zinc-800/85 text-zinc-300"
+                              }`}
+                            >
+                              {existingRule.is_enabled ? "Automated" : "Paused"}
+                            </span>
                           )}
                           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-3 pt-10 text-white">
                             <div className="flex items-center justify-between text-[10px] text-zinc-300 mb-1">
@@ -410,7 +526,11 @@ export default function AutomationPage() {
                     </span>
                   </div>
                   <span className="text-[10px] text-zinc-400">
-                    {selectedMediaId === "all" ? "All Posts" : "Selected Reel"}
+                    {allMediaMode
+                      ? "All Posts"
+                      : selectedMediaIds.length === 1
+                        ? "1 Reel Selected"
+                        : `${selectedMediaIds.length} Selected`}
                   </span>
                 </div>
 
@@ -533,27 +653,61 @@ export default function AutomationPage() {
               {rules.length === 0 ? (
                 <div className="text-xs text-zinc-400">No saved rules yet. Click Start Automation above!</div>
               ) : (
-                rules.map((r) => (
-                  <div
-                    key={r.id}
-                    className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2 text-xs"
-                  >
-                    <div>
-                      <span className="font-medium text-zinc-800">{r.name}</span>
-                      <span className="ml-2 text-[10px] text-zinc-500">
-                        {r.conditions?.keywords?.join(", ") || "any"} •{" "}
-                        {r.conditions?.media_id ? `Post ${r.conditions.media_id.slice(-6)}` : "All Posts"}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => deleteRule(r.id)}
-                      className="text-zinc-400 hover:text-rose-600"
+                rules.map((r) => {
+                  const mediaCount = r.conditions?.media_ids?.length
+                    ? `${r.conditions.media_ids.length} Reels`
+                    : r.conditions?.media_id
+                      ? `Post ${r.conditions.media_id.slice(-6)}`
+                      : "All Posts";
+                  return (
+                    <div
+                      key={r.id}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (r.conditions?.media_ids?.length) {
+                            setAllMediaMode(false);
+                            setSelectedMediaIds(r.conditions.media_ids);
+                          } else if (r.conditions?.media_id) {
+                            setAllMediaMode(false);
+                            setSelectedMediaIds([r.conditions.media_id]);
+                          } else {
+                            setAllMediaMode(true);
+                            setSelectedMediaIds([]);
+                          }
+                          loadRuleIntoEditor(r);
+                        }}
+                        className="text-left flex-1 min-w-0"
+                      >
+                        <div className="font-medium text-zinc-800 truncate">{r.name}</div>
+                        <div className="text-[10px] text-zinc-500 truncate">
+                          {r.conditions?.keywords?.join(", ") || "any"} • {mediaCount}
+                          {r.actions?.link_url ? ` • ${r.actions.link_url}` : ""}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleRuleEnabled(r)}
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          r.is_enabled
+                            ? "bg-[#c8ff00] text-zinc-950"
+                            : "bg-zinc-200 text-zinc-600"
+                        }`}
+                      >
+                        {r.is_enabled ? "ON" : "OFF"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteRule(r.id)}
+                        className="text-zinc-400 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>

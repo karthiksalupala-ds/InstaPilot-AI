@@ -339,11 +339,11 @@ async def disconnect_account(
 @router.get("/accounts/{account_id}/media")
 async def list_account_media(
     account_id: uuid.UUID,
-    limit: int = Query(default=18, ge=1, le=50),
+    limit: int = Query(default=50, ge=1, le=100),
     caller: WorkspaceMember = Depends(require_workspace_role("owner", "admin", "operator", "viewer")),
     db: AsyncSession = Depends(get_db),
 ) -> list[dict[str, object]]:
-    """Fetch recent Instagram Reels and Posts for a connected account."""
+    """Fetch recent Instagram Reels and Posts for a connected account (with pagination)."""
     row = (
         await db.execute(
             select(InstagramAccount, OAuthToken)
@@ -362,23 +362,31 @@ async def list_account_media(
     settings = get_settings()
     base = "https://graph.facebook.com/v21.0" if settings.meta_login_config_id else "https://graph.instagram.com/v21.0"
 
+    collected: list[dict[str, object]] = []
+    next_url: str | None = f"{base}/{account.ig_user_id}/media"
+    next_params: dict[str, str | int] | None = {
+        "fields": "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count",
+        "limit": min(limit, 50),
+        "access_token": access_token,
+    }
+
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.get(
-                f"{base}/{account.ig_user_id}/media",
-                params={
-                    "fields": "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count",
-                    "limit": limit,
-                    "access_token": access_token,
-                },
-            )
-            resp.raise_for_status()
-            payload = resp.json()
+            while next_url and len(collected) < limit:
+                resp = await client.get(next_url, params=next_params)
+                resp.raise_for_status()
+                payload = resp.json()
+                for item in payload.get("data", []):
+                    if isinstance(item, dict):
+                        collected.append(dict(item))
+                        if len(collected) >= limit:
+                            break
+                next_url = payload.get("paging", {}).get("next")
+                next_params = None  # paging.next already includes cursor & token
     except httpx.HTTPError as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Failed to fetch Instagram media feed",
         ) from exc
 
-    items = payload.get("data", [])
-    return [dict(item) for item in items if isinstance(item, dict)]
+    return collected
