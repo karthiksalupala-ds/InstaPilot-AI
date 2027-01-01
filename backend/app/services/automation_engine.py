@@ -62,8 +62,19 @@ async def evaluate_automation_rules(
 
     executed_actions: list[str] = []
     comment_id = str((message.metadata_json or {}).get("comment_id", ""))
+    sent_private_reply = False
+    sent_public_reply = False
 
-    for rule in rules:
+    # Prefer post/reel-specific rules over generic "All Posts" rules
+    sorted_rules = sorted(
+        rules,
+        key=lambda r: (
+            0 if (r.conditions or {}).get("media_id") or (r.conditions or {}).get("media_ids") else 1,
+            r.priority,
+        ),
+    )
+
+    for rule in sorted_rules:
         if not _rule_matches(rule, message, conversation.channel):
             continue
 
@@ -71,16 +82,17 @@ async def evaluate_automation_rules(
 
         if access_token and conversation.channel == "comment_thread" and comment_id:
             public_text = actions.get("public_comment_reply")
-            if isinstance(public_text, str) and public_text.strip():
+            if not sent_public_reply and isinstance(public_text, str) and public_text.strip():
                 await messaging_client.reply_to_comment(
                     comment_id=comment_id,
                     text=public_text,
                     access_token=access_token,
                 )
+                sent_public_reply = True
                 executed_actions.append(f"rule:{rule.id}:public_comment_reply")
 
             private_dm_text = actions.get("private_reply_dm")
-            if isinstance(private_dm_text, str) and private_dm_text.strip():
+            if not sent_private_reply and isinstance(private_dm_text, str) and private_dm_text.strip():
                 link_url = actions.get("link_url")
                 button_title = actions.get("button_title")
                 btn_url = link_url.strip() if isinstance(link_url, str) and link_url.strip() else None
@@ -95,6 +107,7 @@ async def evaluate_automation_rules(
                     button_title=btn_title,
                     button_url=btn_url,
                 )
+                sent_private_reply = True
                 db.add(
                     Message(
                         workspace_id=account.workspace_id,
