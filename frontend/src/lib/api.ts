@@ -68,7 +68,13 @@ export async function apiFetch<T>(
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({ detail: response.statusText }));
-    throw new Error(err.detail || "API request failed");
+    const msg =
+      typeof err.detail === "string"
+        ? err.detail
+        : Array.isArray(err.detail)
+          ? err.detail.map((d: { msg?: string }) => d.msg || "").filter(Boolean).join(", ") || "Validation error"
+          : JSON.stringify(err.detail || "API request failed");
+    throw new Error(msg);
   }
   return (await response.json()) as T;
 }

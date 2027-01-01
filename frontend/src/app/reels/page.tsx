@@ -91,11 +91,11 @@ export default function ReelsStudioPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function runAiCompose(filenameOverride?: string | null) {
+  async function runAiCompose(filenameOverride?: string | null): Promise<boolean> {
     const auth = getStoredAuth();
-    if (!auth || !accountId) return;
+    if (!auth || !accountId) return false;
     const fn = filenameOverride !== undefined ? filenameOverride : uploadedFilename;
-    if (!fn && !topic.trim()) return;
+    if (!fn && !topic.trim()) return false;
     setAiLoading(true);
     setError(null);
     try {
@@ -119,8 +119,10 @@ export default function ReelsStudioPage() {
       setCaption(`${res.caption}\n\n${res.hashtags}`.trim());
       setBestTimeLabel(res.best_time_label);
       setBestTimeIso(res.best_scheduled_at);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "AI caption failed");
+      return false;
     } finally {
       setAiLoading(false);
     }
@@ -152,8 +154,8 @@ export default function ReelsStudioPage() {
       setVideoUrl(data.video_url);
       setUploadedFilename(data.filename || null);
       setStatusMsg("Video uploaded! AI is watching it to write your caption...");
-      await runAiCompose(data.filename || null);
-      setStatusMsg("Video uploaded & AI caption generated!");
+      const ok = await runAiCompose(data.filename || null);
+      setStatusMsg(ok ? "Video uploaded & AI caption generated!" : "Video uploaded! Click 'Rewrite with AI' or write a caption.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {

@@ -295,12 +295,21 @@ async def ai_compose_reel(
             content_parts.append({"type": "media", "mime_type": mime, "data": b64_data})
             llm = get_chat_model("gemini", "gemini-3.5-flash-lite", temperature=0.6)
 
-    resp = await llm.ainvoke(
-        [
-            SystemMessage(content="You are an expert Instagram Reels growth strategist."),
-            HumanMessage(content=content_parts),
-        ]
-    )
+    try:
+        resp = await llm.ainvoke(
+            [
+                SystemMessage(content="You are an expert Instagram Reels growth strategist."),
+                HumanMessage(content=content_parts),
+            ]
+        )
+    except (ValueError, RuntimeError, OSError, TypeError):
+        fallback_llm = get_chat_model(agent.llm_provider, agent.llm_model, temperature=0.6)
+        resp = await fallback_llm.ainvoke(
+            [
+                SystemMessage(content="You are an expert Instagram Reels growth strategist."),
+                HumanMessage(content=prompt_text),
+            ]
+        )
     raw = str(resp.content).strip()
     if raw.startswith("```"):
         raw = raw.strip("`")
