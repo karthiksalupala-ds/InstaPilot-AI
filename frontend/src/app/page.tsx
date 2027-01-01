@@ -6,6 +6,7 @@ import { ArrowRight, Heart, MessageCircle, Play, RefreshCw, Sparkles } from "luc
 import { apiFetch } from "@/lib/api";
 import { getActiveAccountId, onActiveAccountChange } from "@/lib/active-account";
 import { getStoredAuth } from "@/lib/auth";
+import { BrandLandingPage } from "@/components/BrandLandingPage";
 
 interface OverviewKPIs {
   total_messages: number;
@@ -150,23 +151,7 @@ export default function OverviewPage() {
   }, []);
 
   if (!signedIn) {
-    return (
-      <div className="mx-auto mt-10 max-w-xl rounded-3xl border border-zinc-200 bg-white p-10 text-center space-y-4">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-950 text-white">
-          <Sparkles className="h-6 w-6" />
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Welcome to InstaPilot AI</h1>
-        <p className="text-sm text-zinc-500">
-          Sign in to connect Instagram profiles, automate Comment-to-DM links, and launch your AI assistant.
-        </p>
-        <Link
-          href="/login"
-          className="inline-flex items-center gap-2 rounded-full bg-zinc-950 px-6 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800"
-        >
-          Sign In / Get Started <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-    );
+    return <BrandLandingPage />;
   }
 
   const activeAccount = accounts.find((a) => a.id === activeId) || accounts[0] || null;

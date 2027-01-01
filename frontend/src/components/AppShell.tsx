@@ -51,9 +51,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [checkedAuth, setCheckedAuth] = useState(false);
+  const [hasAuth, setHasAuth] = useState(false);
 
   useEffect(() => {
     const auth = getStoredAuth();
+    setHasAuth(Boolean(auth));
+    setCheckedAuth(true);
     if (!auth) return;
     apiFetch<UserMe>("/auth/me", auth).then(setMe).catch(() => undefined);
     const refreshUnread = () => {
@@ -103,6 +107,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     } else {
       router.push("/accounts");
     }
+  }
+
+  if (pathname === "/welcome" || pathname === "/login" || (pathname === "/" && checkedAuth && !hasAuth)) {
+    return <>{children}</>;
   }
 
   return (
