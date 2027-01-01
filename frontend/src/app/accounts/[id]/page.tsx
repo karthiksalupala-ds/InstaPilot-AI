@@ -74,6 +74,40 @@ interface KbDoc {
 
 const SUGGESTED_KEYWORDS = ["link", "shop", "order", "buy", "price", "discount", "info", "details"];
 
+const ROLE_PRESETS = [
+  { id: "creator", label: "Creator / Editor", desc: "Helps followers with edits, presets & collabs" },
+  { id: "store", label: "Online Store", desc: "Answers product, price, stock & shipping questions" },
+  { id: "agency", label: "Agency / Coach", desc: "Qualifies leads & shares booking links" },
+  { id: "support", label: "Support Desk", desc: "Friendly FAQ & order support" },
+];
+
+const TONE_PRESETS = [
+  { id: "friendly", label: "Friendly & Casual" },
+  { id: "professional", label: "Professional" },
+  { id: "direct", label: "Short & Direct" },
+];
+
+const DM_PRESETS = [
+  {
+    label: "Send Pricing",
+    keywords: "price, pricing, cost, rate",
+    reply: "Here are our current packages & pricing!",
+    btnTitle: "View Pricing",
+  },
+  {
+    label: "Send Portfolio",
+    keywords: "portfolio, work, samples",
+    reply: "Check out our latest work & edits here:",
+    btnTitle: "View Portfolio",
+  },
+  {
+    label: "Book a Call",
+    keywords: "book, call, order, hire",
+    reply: "Let's work together! Pick a time or place your order here:",
+    btnTitle: "Book Now",
+  },
+];
+
 export default function AccountHubPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -102,6 +136,9 @@ export default function AccountHubPage() {
 
   // DM Automation: AI Agent + DM Keyword Rules
   const [agent, setAgent] = useState<AgentConfig | null>(null);
+  const [rolePreset, setRolePreset] = useState("creator");
+  const [tonePreset, setTonePreset] = useState("friendly");
+  const [showAdvancedAi, setShowAdvancedAi] = useState(false);
   const [savingAgent, setSavingAgent] = useState(false);
   const [sandboxMsg, setSandboxMsg] = useState("Hi, what are your prices?");
   const [sandboxReply, setSandboxReply] = useState<string | null>(null);
@@ -110,11 +147,16 @@ export default function AccountHubPage() {
   const [dmButtonTitle, setDmButtonTitle] = useState("View Details");
   const [dmLinkUrl, setDmLinkUrl] = useState("");
 
-  // Knowledge Base
+  // Knowledge Base (Quick Q&A | Website URL | Upload PDF)
   const [docs, setDocs] = useState<KbDoc[]>([]);
+  const [kbMode, setKbMode] = useState<"qa" | "url" | "pdf">("qa");
   const [kbTitle, setKbTitle] = useState("");
-  const [kbContent, setKbContent] = useState("");
-  const [kbType, setKbType] = useState<"faq" | "policy" | "manual_text">("faq");
+  const [qaOffer, setQaOffer] = useState("");
+  const [qaPrice, setQaPrice] = useState("");
+  const [qaOrder, setQaOrder] = useState("");
+  const [kbUrl, setKbUrl] = useState("");
+  const [kbPdfFile, setKbPdfFile] = useState<File | null>(null);
+  const [savingKb, setSavingKb] = useState(false);
 
   async function refreshAll() {
     const auth = getStoredAuth();
@@ -356,6 +398,33 @@ export default function AccountHubPage() {
     await refreshAll();
   }
 
+  function buildSystemPrompt(roleId: string, toneId: string, handle: string) {
+    const roleMap: Record<string, string> = {
+      creator: `You are the AI assistant for creator @${handle}. Help followers with edits, presets, collaborations, and pricing.`,
+      store: `You are the AI shopping assistant for @${handle}. Help customers with products, prices, stock, and order links.`,
+      agency: `You are the client concierge for @${handle}. Answer service questions, qualify leads, and share booking links.`,
+      support: `You are the customer support assistant for @${handle}. Answer FAQs clearly and escalate complex issues to a human.`,
+    };
+    const toneMap: Record<string, string> = {
+      friendly: "Keep replies warm, friendly, and conversational with occasional emojis.",
+      professional: "Keep replies polite, clear, and professional.",
+      direct: "Keep replies short, crisp, and direct (1-3 sentences).",
+    };
+    return `${roleMap[roleId] || roleMap.creator} ${toneMap[toneId] || toneMap.friendly} Never invent prices, stock availability, or business policies.`;
+  }
+
+  function applyPersonaTone(nextRole: string, nextTone: string) {
+    setRolePreset(nextRole);
+    setTonePreset(nextTone);
+    if (agent && account) {
+      setAgent({
+        ...agent,
+        personality: nextTone,
+        system_instructions: buildSystemPrompt(nextRole, nextTone, account.ig_username),
+      });
+    }
+  }
+
   async function addKbDocument(e?: React.FormEvent) {
     if (e) e.preventDefault();
     const auth = getStoredAuth();
@@ -363,23 +432,82 @@ export default function AccountHubPage() {
       setStatusMsg("Please sign in first.");
       return;
     }
-    if (!kbTitle.trim() || !kbContent.trim()) {
-      setStatusMsg("Please enter both a Title and Content for the Knowledge Base document.");
-      return;
-    }
+    setSavingKb(true);
     setStatusMsg(null);
     try {
-      await apiFetch(`/accounts/${accountId}/knowledge/documents`, {
-        ...auth,
-        method: "POST",
-        body: JSON.stringify({ source_type: kbType, title: kbTitle.trim(), raw_content: kbContent.trim() }),
-      });
-      setKbTitle("");
-      setKbContent("");
-      setStatusMsg("Knowledge document added!");
+      if (kbMode === "qa") {
+        if (!qaOffer.trim() && !qaPrice.trim() && !qaOrder.trim()) {
+          setStatusMsg("Please fill at least one answer in Quick Q&A.");
+          return;
+        }
+        const compiled = [
+          qaOffer.trim() ? `What we offer:\n${qaOffer.trim()}` : "",
+          qaPrice.trim() ? `Pricing & Turnaround:\n${qaPrice.trim()}` : "",
+          qaOrder.trim() ? `How to Order / Contact:\n${qaOrder.trim()}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+        await apiFetch(`/accounts/${accountId}/knowledge/documents`, {
+          ...auth,
+          method: "POST",
+          body: JSON.stringify({
+            source_type: "faq",
+            title: kbTitle.trim() || "Business Info & Pricing",
+            raw_content: compiled,
+          }),
+        });
+        setKbTitle("");
+        setQaOffer("");
+        setQaPrice("");
+        setQaOrder("");
+        setStatusMsg("Business Q&A saved to Knowledge Base!");
+      } else if (kbMode === "url") {
+        if (!kbUrl.trim()) {
+          setStatusMsg("Please enter a valid website or Linktree URL.");
+          return;
+        }
+        await apiFetch(`/accounts/${accountId}/knowledge/documents`, {
+          ...auth,
+          method: "POST",
+          body: JSON.stringify({
+            source_type: "website_url",
+            title: kbTitle.trim() || kbUrl.trim(),
+            source_url: kbUrl.trim(),
+          }),
+        });
+        setKbTitle("");
+        setKbUrl("");
+        setStatusMsg("Website URL queued for AI scanning!");
+      } else {
+        if (!kbPdfFile) {
+          setStatusMsg("Please select a PDF file to upload.");
+          return;
+        }
+        const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+        const form = new FormData();
+        form.append("title", kbTitle.trim() || kbPdfFile.name.replace(/\.pdf$/i, ""));
+        form.append("file", kbPdfFile);
+        const resp = await fetch(`${apiBase}/accounts/${accountId}/knowledge/upload-pdf`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${auth.accessToken}`,
+            "X-Workspace-Id": auth.workspaceId,
+          },
+          body: form,
+        });
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          throw new Error(err.detail || `PDF upload failed (${resp.status})`);
+        }
+        setKbTitle("");
+        setKbPdfFile(null);
+        setStatusMsg("PDF uploaded & queued for AI indexing!");
+      }
       await refreshAll();
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : "Failed to add knowledge document");
+      setStatusMsg(err instanceof Error ? err.message : "Failed to save knowledge document");
+    } finally {
+      setSavingKb(false);
     }
   }
 
@@ -801,50 +929,107 @@ export default function AccountHubPage() {
               </div>
 
               {agent && (
-                <form onSubmit={saveAgentConfig} className="space-y-3 border-t border-zinc-100 pt-4">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="text-xs font-medium text-zinc-600">Agent Name</label>
-                      <input
-                        type="text"
-                        value={agent.name}
-                        onChange={(e) => setAgent({ ...agent, name: e.target.value })}
-                        className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-zinc-600">Model</label>
-                      <select
-                        value={agent.llm_provider}
-                        onChange={(e) =>
-                          setAgent({
-                            ...agent,
-                            llm_provider: e.target.value as "gemini" | "groq",
-                            llm_model: e.target.value === "gemini" ? "gemini-3.5-flash-lite" : "llama-3.3-70b-versatile",
-                          })
-                        }
-                        className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
-                      >
-                        <option value="gemini">Gemini (gemini-3.5-flash-lite)</option>
-                        <option value="groq">Groq (llama-3.3-70b-versatile)</option>
-                      </select>
+                <form onSubmit={saveAgentConfig} className="space-y-4 border-t border-zinc-100 pt-4">
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-zinc-700">Who is this AI for?</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {ROLE_PRESETS.map((r) => (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => applyPersonaTone(r.id, tonePreset)}
+                          className={`rounded-xl border p-2.5 text-left transition ${
+                            rolePreset === r.id
+                              ? "border-zinc-950 bg-zinc-950 text-white"
+                              : "border-zinc-200 bg-zinc-50 text-zinc-800 hover:border-zinc-400"
+                          }`}
+                        >
+                          <div className="text-xs font-bold">{r.label}</div>
+                          <div className={`text-[10px] mt-0.5 ${rolePreset === r.id ? "text-zinc-300" : "text-zinc-500"}`}>
+                            {r.desc}
+                          </div>
+                        </button>
+                      ))}
                     </div>
                   </div>
+
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-zinc-700">Reply Tone</label>
+                    <div className="flex flex-wrap gap-2">
+                      {TONE_PRESETS.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => applyPersonaTone(rolePreset, t.id)}
+                          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                            tonePreset === t.id
+                              ? "bg-[#c8ff00] text-zinc-950"
+                              : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <div>
-                    <label className="text-xs font-medium text-zinc-600">System Instructions</label>
-                    <textarea
-                      rows={4}
-                      value={agent.system_instructions}
-                      onChange={(e) => setAgent({ ...agent, system_instructions: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAdvancedAi((v) => !v)}
+                      className="text-xs font-semibold text-zinc-500 hover:text-zinc-900"
+                    >
+                      {showAdvancedAi ? "Hide Advanced Settings ▴" : "Advanced Settings (Model & Custom Prompt) ▾"}
+                    </button>
+                    {showAdvancedAi && (
+                      <div className="mt-3 space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="text-xs font-medium text-zinc-600">Agent Name</label>
+                            <input
+                              type="text"
+                              value={agent.name}
+                              onChange={(e) => setAgent({ ...agent, name: e.target.value })}
+                              className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-medium text-zinc-600">AI Model</label>
+                            <select
+                              value={agent.llm_provider}
+                              onChange={(e) =>
+                                setAgent({
+                                  ...agent,
+                                  llm_provider: e.target.value as "gemini" | "groq",
+                                  llm_model: e.target.value === "gemini" ? "gemini-3.5-flash-lite" : "llama-3.3-70b-versatile",
+                                })
+                              }
+                              className="mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                            >
+                              <option value="gemini">Gemini (Fast & Smart)</option>
+                              <option value="groq">Groq (Llama 3.3)</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div>
+                          <label className="text-xs font-medium text-zinc-600">Custom System Instructions</label>
+                          <textarea
+                            rows={3}
+                            value={agent.system_instructions}
+                            onChange={(e) => setAgent({ ...agent, system_instructions: e.target.value })}
+                            className="mt-1 w-full rounded-xl border border-zinc-200 bg-white p-3 text-xs"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
+
                   <button
                     type="submit"
                     disabled={savingAgent}
                     className="rounded-full bg-zinc-950 px-5 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
                   >
-                    {savingAgent ? "Saving..." : "Save AI Instructions"}
+                    {savingAgent ? "Saving..." : "Save AI Style"}
                   </button>
                 </form>
               )}
@@ -873,13 +1058,31 @@ export default function AccountHubPage() {
             </div>
           </div>
 
-          {/* DM Keyword Rules with Clickable Buttons */}
+          {/* DM Keyword Rules with 1-Click Presets & Clickable Buttons */}
           <div className="lg:col-span-5 space-y-4">
             <form onSubmit={addDmKeywordRule} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
-              <h3 className="text-sm font-bold text-zinc-950">DM Keyword Automation</h3>
-              <p className="text-xs text-zinc-500">
-                When someone DMs a specific keyword, instantly send a fixed message + clickable button.
-              </p>
+              <div>
+                <h3 className="text-sm font-bold text-zinc-950">DM Keyword Automation</h3>
+                <p className="text-xs text-zinc-500">
+                  Pick a preset or type words — when someone DMs them, we send a clickable button.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {DM_PRESETS.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => {
+                      setDmKeywords(p.keywords);
+                      setDmReplyText(p.reply);
+                      setDmButtonTitle(p.btnTitle);
+                    }}
+                    className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-[11px] font-semibold text-zinc-700 hover:border-zinc-950 hover:bg-zinc-950 hover:text-white transition"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
               <input
                 type="text"
                 value={dmKeywords}
@@ -950,43 +1153,149 @@ export default function AccountHubPage() {
 
       {tab === "knowledge" && (
         <div className="grid gap-6 lg:grid-cols-12">
-          <form onSubmit={addKbDocument} className="lg:col-span-5 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
-            <h3 className="text-sm font-bold text-zinc-950">Add Knowledge for @{account?.ig_username}</h3>
-            <select
-              value={kbType}
-              onChange={(e) => setKbType(e.target.value as "faq" | "policy" | "manual_text")}
-              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
-            >
-              <option value="faq">FAQ / Pricing</option>
-              <option value="policy">Policy</option>
-              <option value="manual_text">Services / Notes</option>
-            </select>
+          <div className="lg:col-span-6 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-zinc-950">Teach AI about @{account?.ig_username}</h3>
+                <p className="text-xs text-zinc-500">Answer 3 quick questions, paste a website link, or upload a PDF.</p>
+              </div>
+              {kbMode === "qa" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setKbTitle("Editing Packages & FAQ");
+                    setQaOffer("Reels & Shorts Editing (cuts, color grading, captions, sound design) + LUTs Presets.");
+                    setQaPrice("₹499 per Reel, ₹4,999/month (12 Reels). Turnaround: 24-48 hours with 2 free revisions.");
+                    setQaOrder("DM your Google Drive raw footage link or book via https://pilotgram.vercel.app.");
+                  }}
+                  className="rounded-full bg-zinc-100 px-3 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-200"
+                >
+                  Fill Example
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-zinc-100 p-1">
+              {(
+                [
+                  { id: "qa", label: "Quick Q&A" },
+                  { id: "url", label: "Website / Link" },
+                  { id: "pdf", label: "Upload PDF" },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setKbMode(m.id)}
+                  className={`rounded-lg py-1.5 text-xs font-semibold transition ${
+                    kbMode === m.id ? "bg-white text-zinc-950 shadow-xs" : "text-zinc-600 hover:text-zinc-950"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
             <input
               type="text"
-              required
               value={kbTitle}
               onChange={(e) => setKbTitle(e.target.value)}
-              placeholder="Title (e.g. Video Editing Packages)"
+              placeholder={kbMode === "pdf" ? "Document Title (optional)" : "Title (e.g. Packages & FAQ)"}
               className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs"
             />
-            <textarea
-              rows={5}
-              required
-              value={kbContent}
-              onChange={(e) => setKbContent(e.target.value)}
-              placeholder="Paste your prices, turnaround time, links, and FAQs..."
-              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs"
-            />
+
+            {kbMode === "qa" && (
+              <div className="space-y-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-zinc-600">1. What do you offer / sell?</label>
+                  <textarea
+                    rows={2}
+                    value={qaOffer}
+                    onChange={(e) => setQaOffer(e.target.value)}
+                    placeholder="e.g. Reels editing, presets, coaching, or clothing..."
+                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-zinc-600">2. Your prices & delivery time?</label>
+                  <textarea
+                    rows={2}
+                    value={qaPrice}
+                    onChange={(e) => setQaPrice(e.target.value)}
+                    placeholder="e.g. ₹499/Reel, ₹4,999 monthly pack, 24-48 hours..."
+                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-zinc-600">3. How can people order or contact you?</label>
+                  <textarea
+                    rows={2}
+                    value={qaOrder}
+                    onChange={(e) => setQaOrder(e.target.value)}
+                    placeholder="e.g. DM your requirements, UPI payment, or booking link..."
+                    className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-xs"
+                  />
+                </div>
+              </div>
+            )}
+
+            {kbMode === "url" && (
+              <div className="space-y-2">
+                <label className="text-[11px] font-semibold text-zinc-600">
+                  Website, Linktree, Notion, or Portfolio URL
+                </label>
+                <input
+                  type="url"
+                  value={kbUrl}
+                  onChange={(e) => setKbUrl(e.target.value)}
+                  placeholder="https://yourwebsite.com or https://linktr.ee/yourname"
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-xs"
+                />
+                <p className="text-[11px] text-zinc-400">
+                  Our AI automatically scans the page and learns your services, prices, and links.
+                </p>
+              </div>
+            )}
+
+            {kbMode === "pdf" && (
+              <div className="space-y-2">
+                <label className="text-[11px] font-semibold text-zinc-600">
+                  Upload Rate Card, Brochure, or FAQ PDF (max 10 MB)
+                </label>
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-zinc-300 bg-zinc-50 p-6 text-center transition hover:border-zinc-500">
+                  <span className="text-xs font-semibold text-zinc-800">
+                    {kbPdfFile ? kbPdfFile.name : "Click to choose a PDF file"}
+                  </span>
+                  <span className="mt-1 text-[11px] text-zinc-400">
+                    AI extracts all text from your PDF so it can answer DM questions accurately.
+                  </span>
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    onChange={(e) => setKbPdfFile(e.target.files?.[0] || null)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            )}
+
             <button
               type="button"
+              disabled={savingKb}
               onClick={() => void addKbDocument()}
-              className="w-full rounded-full bg-[#c8ff00] py-2 text-xs font-bold text-zinc-950 hover:bg-[#b8f000]"
+              className="w-full rounded-full bg-[#c8ff00] py-2.5 text-xs font-bold text-zinc-950 hover:bg-[#b8f000] disabled:opacity-50"
             >
-              Save to Knowledge Base
+              {savingKb
+                ? "Saving..."
+                : kbMode === "url"
+                  ? "Scan & Save Website"
+                  : kbMode === "pdf"
+                    ? "Upload & Train AI on PDF"
+                    : "Save to Knowledge Base"}
             </button>
-          </form>
+          </div>
 
-          <div className="lg:col-span-7 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
+          <div className="lg:col-span-6 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
             <h3 className="text-sm font-bold text-zinc-950">Uploaded Documents ({docs.length})</h3>
             {docs.length === 0 ? (
               <div className="text-xs text-zinc-400">No documents uploaded yet for this account.</div>
