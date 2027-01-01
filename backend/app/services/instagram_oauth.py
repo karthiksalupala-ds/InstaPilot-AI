@@ -157,9 +157,25 @@ class MetaInstagramOAuthClient:
             },
         )
 
-    async def fetch_profile(self, access_token: str) -> dict[str, Any]:
+    async def fetch_profiles(self, access_token: str) -> list[dict[str, Any]]:
+        """Fetch all authorized Instagram Business profiles for the given access token."""
         settings = get_settings()
         if settings.meta_login_config_id:
+            profiles_by_id: dict[str, dict[str, Any]] = {}
+
+            def _add_profile(ig: dict[str, Any]) -> None:
+                ig_id = ig.get("id")
+                if not ig_id:
+                    return
+                uid = str(ig_id)
+                if uid not in profiles_by_id:
+                    profiles_by_id[uid] = {
+                        "user_id": uid,
+                        "username": str(ig.get("username", uid)),
+                        "account_type": "BUSINESS",
+                        "profile_picture_url": ig.get("profile_picture_url"),
+                    }
+
             # 1. Official Unified Login endpoint for Business Integration System User tokens
             try:
                 assigned = await self._request(
@@ -171,13 +187,7 @@ class MetaInstagramOAuthClient:
                     },
                 )
                 for ig in assigned.get("data", []):
-                    if ig.get("id"):
-                        return {
-                            "user_id": str(ig["id"]),
-                            "username": str(ig.get("username", ig["id"])),
-                            "account_type": "BUSINESS",
-                            "profile_picture_url": ig.get("profile_picture_url"),
-                        }
+                    _add_profile(ig)
             except httpx.HTTPError:
                 pass
 
@@ -192,15 +202,13 @@ class MetaInstagramOAuthClient:
             )
             for page in pages.get("data", []):
                 ig = page.get("instagram_business_account")
-                if ig and ig.get("id"):
-                    return {
-                        "user_id": str(ig["id"]),
-                        "username": str(ig.get("username", ig["id"])),
-                        "account_type": "BUSINESS",
-                        "profile_picture_url": ig.get("profile_picture_url"),
-                    }
+                if ig:
+                    _add_profile(ig)
 
-            # Unified Login fallback: inspect granular_scopes target_ids via debug_token
+            if profiles_by_id:
+                return list(profiles_by_id.values())
+
+            # 3. Unified Login fallback: inspect granular_scopes target_ids via debug_token
             debug = await self._request(
                 "GET",
                 f"{FACEBOOK_GRAPH_BASE}/debug_token",
@@ -221,22 +229,14 @@ class MetaInstagramOAuthClient:
                             },
                         )
                         if ig_obj.get("instagram_business_account", {}).get("id"):
-                            ig = ig_obj["instagram_business_account"]
-                            return {
-                                "user_id": str(ig["id"]),
-                                "username": str(ig.get("username", ig["id"])),
-                                "account_type": "BUSINESS",
-                                "profile_picture_url": ig.get("profile_picture_url"),
-                            }
-                        if ig_obj.get("username"):
-                            return {
-                                "user_id": str(ig_obj["id"]),
-                                "username": str(ig_obj["username"]),
-                                "account_type": "BUSINESS",
-                                "profile_picture_url": ig_obj.get("profile_picture_url"),
-                            }
+                            _add_profile(ig_obj["instagram_business_account"])
+                        elif ig_obj.get("username"):
+                            _add_profile(ig_obj)
                     except httpx.HTTPError:
                         continue
+
+            if profiles_by_id:
+                return list(profiles_by_id.values())
 
             scopes_summary = [
                 {
@@ -249,7 +249,7 @@ class MetaInstagramOAuthClient:
                 f"No Instagram Business account found. pages={len(pages.get('data', []))}, scopes={scopes_summary}"
             )
 
-        return await self._request(
+        single = await self._request(
             "GET",
             f"{INSTAGRAM_GRAPH_BASE}/me",
             params={
@@ -257,6 +257,10 @@ class MetaInstagramOAuthClient:
                 "access_token": access_token,
             },
         )
+        return [single]
+
+    async def fetch_profile(self, access_token: str) -> dict[str, Any]:
+        return (await self.fetch_profiles(access_token))[0]
 
     async def subscribe_webhooks(self, ig_user_id: str, access_token: str) -> dict[str, Any]:
         settings = get_settings()

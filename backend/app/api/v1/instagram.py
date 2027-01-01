@@ -68,109 +68,113 @@ async def oauth_callback(
         long_data = await oauth_client.exchange_short_for_long_token(short_token)
         long_token = str(long_data["access_token"])
         expires_in = int(long_data.get("expires_in", 5183944))
-        profile = await oauth_client.fetch_profile(long_token)
+        profiles = await oauth_client.fetch_profiles(long_token)
     except (httpx.HTTPError, KeyError, ValueError) as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"Meta OAuth exchange failed: {exc}",
         ) from exc
 
-    ig_user_id = str(profile["user_id"])
-    ig_username = str(profile["username"])
-    account_type = str(profile.get("account_type", "BUSINESS"))
-    profile_pic = profile.get("profile_picture_url")
-
     now = datetime.now(UTC)
     expires_at = now + timedelta(seconds=expires_in)
-
-    account = await db.scalar(
-        select(InstagramAccount).where(InstagramAccount.ig_user_id == ig_user_id)
-    )
-    if account is not None and account.workspace_id != workspace_id:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This Instagram account is already connected to another workspace",
-        )
-
-    if account is None:
-        account = InstagramAccount(
-            workspace_id=workspace_id,
-            ig_user_id=ig_user_id,
-            ig_username=ig_username,
-            account_type=account_type,
-            profile_picture_url=profile_pic,
-            connection_status="connected",
-            automation_mode="manual",
-            is_agent_enabled=False,
-        )
-        db.add(account)
-        await db.flush()
-
-        db.add(
-            Agent(
-                workspace_id=workspace_id,
-                instagram_account_id=account.id,
-                name=f"@{ig_username} Assistant",
-                system_instructions=(
-                    f"You are the official AI assistant for @{ig_username}. "
-                    "Never invent prices, stock availability, or business policies."
-                ),
-                enabled_tools=[
-                    "search_knowledge_base",
-                    "search_products",
-                    "get_product_details",
-                    "create_lead",
-                    "update_lead",
-                    "get_customer_history",
-                    "request_human_support",
-                    "send_instagram_reply",
-                ],
-            )
-        )
-        db.add(
-            KnowledgeBase(
-                workspace_id=workspace_id,
-                instagram_account_id=account.id,
-                name=f"@{ig_username} Knowledge Base",
-            )
-        )
-    else:
-        account.ig_username = ig_username
-        account.account_type = account_type
-        account.profile_picture_url = profile_pic
-        account.connection_status = "connected"
-
-    token_row = await db.scalar(
-        select(OAuthToken).where(OAuthToken.instagram_account_id == account.id)
-    )
     encrypted = encrypt_token(long_token)
-    if token_row is None:
-        token_row = OAuthToken(
-            workspace_id=workspace_id,
-            instagram_account_id=account.id,
-            encrypted_access_token=encrypted,
-            token_type="long_lived",
-            scopes=REQUIRED_SCOPES,
-            issued_at=now,
-            expires_at=expires_at,
-        )
-        db.add(token_row)
-    else:
-        token_row.encrypted_access_token = encrypted
-        token_row.issued_at = now
-        token_row.expires_at = expires_at
-        token_row.last_refreshed_at = now
+    connected_usernames: list[str] = []
 
-    try:
-        await oauth_client.subscribe_webhooks(ig_user_id, long_token)
-        account.webhook_subscribed = True
-    except httpx.HTTPError:
-        account.webhook_subscribed = False
+    for profile in profiles:
+        ig_user_id = str(profile["user_id"])
+        ig_username = str(profile["username"])
+        account_type = str(profile.get("account_type", "BUSINESS"))
+        profile_pic = profile.get("profile_picture_url")
+
+        account = await db.scalar(
+            select(InstagramAccount).where(InstagramAccount.ig_user_id == ig_user_id)
+        )
+        if account is not None and account.workspace_id != workspace_id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This Instagram account is already connected to another workspace",
+            )
+
+        if account is None:
+            account = InstagramAccount(
+                workspace_id=workspace_id,
+                ig_user_id=ig_user_id,
+                ig_username=ig_username,
+                account_type=account_type,
+                profile_picture_url=profile_pic,
+                connection_status="connected",
+                automation_mode="manual",
+                is_agent_enabled=False,
+            )
+            db.add(account)
+            await db.flush()
+
+            db.add(
+                Agent(
+                    workspace_id=workspace_id,
+                    instagram_account_id=account.id,
+                    name=f"@{ig_username} Assistant",
+                    system_instructions=(
+                        f"You are the official AI assistant for @{ig_username}. "
+                        "Never invent prices, stock availability, or business policies."
+                    ),
+                    enabled_tools=[
+                        "search_knowledge_base",
+                        "search_products",
+                        "get_product_details",
+                        "create_lead",
+                        "update_lead",
+                        "get_customer_history",
+                        "request_human_support",
+                        "send_instagram_reply",
+                    ],
+                )
+            )
+            db.add(
+                KnowledgeBase(
+                    workspace_id=workspace_id,
+                    instagram_account_id=account.id,
+                    name=f"@{ig_username} Knowledge Base",
+                )
+            )
+        else:
+            account.ig_username = ig_username
+            account.account_type = account_type
+            account.profile_picture_url = profile_pic
+            account.connection_status = "connected"
+
+        token_row = await db.scalar(
+            select(OAuthToken).where(OAuthToken.instagram_account_id == account.id)
+        )
+        if token_row is None:
+            token_row = OAuthToken(
+                workspace_id=workspace_id,
+                instagram_account_id=account.id,
+                encrypted_access_token=encrypted,
+                token_type="long_lived",
+                scopes=REQUIRED_SCOPES,
+                issued_at=now,
+                expires_at=expires_at,
+            )
+            db.add(token_row)
+        else:
+            token_row.encrypted_access_token = encrypted
+            token_row.issued_at = now
+            token_row.expires_at = expires_at
+            token_row.last_refreshed_at = now
+
+        try:
+            await oauth_client.subscribe_webhooks(ig_user_id, long_token)
+            account.webhook_subscribed = True
+        except httpx.HTTPError:
+            account.webhook_subscribed = False
+
+        connected_usernames.append(ig_username)
 
     await db.commit()
     settings = get_settings()
     frontend_base = settings.cors_origin_list[0] if settings.cors_origin_list else "http://localhost:3000"
-    return RedirectResponse(url=f"{frontend_base}/accounts?connected={ig_username}")
+    return RedirectResponse(url=f"{frontend_base}/accounts?connected={','.join(connected_usernames)}")
 
 
 @router.get("/accounts", response_model=list[InstagramAccountResponse])
