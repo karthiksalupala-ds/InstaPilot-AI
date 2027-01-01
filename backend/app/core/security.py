@@ -37,11 +37,11 @@ def create_token(subject: str, token_type: str, expires_delta: timedelta) -> str
 
 
 def create_access_token(user_id: str) -> str:
-    return create_token(user_id, "access", timedelta(minutes=30))
+    return create_token(user_id, "access", timedelta(hours=12))
 
 
 def create_refresh_token(user_id: str) -> str:
-    return create_token(user_id, "refresh", timedelta(days=14))
+    return create_token(user_id, "refresh", timedelta(days=30))
 
 
 def decode_token(token: str) -> dict[str, Any]:

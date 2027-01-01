@@ -6,24 +6,65 @@ export interface TokenPair {
   token_type: string;
 }
 
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  const refreshToken = localStorage.getItem("instapilot_refresh_token");
+  if (!refreshToken) return null;
+
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const data = (await res.json()) as TokenPair;
+        localStorage.setItem("instapilot_access_token", data.access_token);
+        localStorage.setItem("instapilot_refresh_token", data.refresh_token);
+        return data.access_token;
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit & { workspaceId?: string; accessToken?: string } = {}
 ): Promise<T> {
   const { workspaceId, accessToken, headers, ...rest } = options;
-  const mergedHeaders = new Headers(headers);
-  mergedHeaders.set("Content-Type", "application/json");
-  if (accessToken) {
-    mergedHeaders.set("Authorization", `Bearer ${accessToken}`);
-  }
-  if (workspaceId) {
-    mergedHeaders.set("X-Workspace-Id", workspaceId);
-  }
+  const buildHeaders = (token?: string) => {
+    const merged = new Headers(headers);
+    merged.set("Content-Type", "application/json");
+    if (token) {
+      merged.set("Authorization", `Bearer ${token}`);
+    }
+    if (workspaceId) {
+      merged.set("X-Workspace-Id", workspaceId);
+    }
+    return merged;
+  };
 
-  const response = await fetch(`${API_BASE}${path}`, {
+  let response = await fetch(`${API_BASE}${path}`, {
     ...rest,
-    headers: mergedHeaders,
+    headers: buildHeaders(accessToken),
   });
+
+  if (response.status === 401 && accessToken && path !== "/auth/refresh") {
+    const freshToken = await refreshAccessToken();
+    if (freshToken) {
+      response = await fetch(`${API_BASE}${path}`, {
+        ...rest,
+        headers: buildHeaders(freshToken),
+      });
+    }
+  }
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({ detail: response.statusText }));
