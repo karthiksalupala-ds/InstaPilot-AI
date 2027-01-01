@@ -2,9 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Bot, Inbox, Instagram, Sparkles, UserCheck } from "lucide-react";
+import { ArrowRight, Bot, Heart, Inbox, Instagram, MessageCircle, Sparkles, UserCheck } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { getStoredAuth } from "@/lib/auth";
+
+interface IgMediaItem {
+  id: string;
+  caption?: string;
+  media_type: string;
+  media_url?: string;
+  thumbnail_url?: string;
+  like_count?: number;
+  comments_count?: number;
+}
 
 interface OverviewKPIs {
   total_messages: number;
@@ -29,6 +39,8 @@ interface IgAccount {
 export default function OverviewPage() {
   const [kpis, setKpis] = useState<OverviewKPIs | null>(null);
   const [accounts, setAccounts] = useState<IgAccount[]>([]);
+  const [feedAccountId, setFeedAccountId] = useState("");
+  const [media, setMedia] = useState<IgMediaItem[]>([]);
   const [signedIn, setSignedIn] = useState(true);
 
   useEffect(() => {
@@ -44,6 +56,13 @@ export default function OverviewPage() {
       .then(([kpiData, accData]) => {
         setKpis(kpiData);
         setAccounts(accData);
+        const preferred = accData.find((a) => a.is_agent_enabled) || accData[0];
+        if (preferred) {
+          setFeedAccountId(preferred.id);
+          apiFetch<IgMediaItem[]>(`/instagram/accounts/${preferred.id}/media?limit=6`, auth)
+            .then(setMedia)
+            .catch(() => setMedia([]));
+        }
       })
       .catch(() => setSignedIn(false));
   }, []);
@@ -118,6 +137,66 @@ export default function OverviewPage() {
           );
         })}
       </div>
+
+      {media.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold tracking-tight text-zinc-950">
+              Your Instagram Reels & Posts
+            </h2>
+            <Link href="/automation" className="text-xs font-semibold text-zinc-600 hover:text-zinc-950">
+              View all in Automation →
+            </Link>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {media.map((item) => {
+              const thumb = item.thumbnail_url || item.media_url;
+              return (
+                <div
+                  key={item.id}
+                  className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-950 text-white shadow-xs transition hover:shadow-md flex flex-col justify-between"
+                >
+                  <div className="relative h-64 bg-zinc-900">
+                    {thumb ? (
+                      <img
+                        src={thumb}
+                        alt={item.caption?.slice(0, 40) || "Instagram post"}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-xs text-zinc-400">
+                        {item.media_type}
+                      </div>
+                    )}
+                    <span className="absolute right-3 top-3 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide backdrop-blur">
+                      {item.media_type === "VIDEO" ? "Reel" : "Post"}
+                    </span>
+                  </div>
+                  <div className="p-4 space-y-3">
+                    <div className="flex items-center gap-4 text-xs text-zinc-300">
+                      <span className="inline-flex items-center gap-1">
+                        <Heart className="h-3.5 w-3.5" /> {item.like_count ?? 0}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <MessageCircle className="h-3.5 w-3.5" /> {item.comments_count ?? 0}
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-200 line-clamp-2">
+                      {item.caption || "No caption"}
+                    </p>
+                    <Link
+                      href={`/automation?accountId=${feedAccountId}&mediaId=${item.id}`}
+                      className="block w-full rounded-full bg-white py-2 text-center text-xs font-bold text-zinc-950 transition hover:bg-[#c8ff00]"
+                    >
+                      Set up Automation
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="space-y-4">
         <div className="flex items-center justify-between">

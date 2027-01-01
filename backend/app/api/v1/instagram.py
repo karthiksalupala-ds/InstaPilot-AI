@@ -334,3 +334,51 @@ async def disconnect_account(
 
     await db.delete(account)
     await db.commit()
+
+
+@router.get("/accounts/{account_id}/media")
+async def list_account_media(
+    account_id: uuid.UUID,
+    limit: int = Query(default=18, ge=1, le=50),
+    caller: WorkspaceMember = Depends(require_workspace_role("owner", "admin", "operator", "viewer")),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, object]]:
+    """Fetch recent Instagram Reels and Posts for a connected account."""
+    row = (
+        await db.execute(
+            select(InstagramAccount, OAuthToken)
+            .join(OAuthToken, OAuthToken.instagram_account_id == InstagramAccount.id)
+            .where(
+                InstagramAccount.id == account_id,
+                InstagramAccount.workspace_id == caller.workspace_id,
+            )
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connected account not found")
+
+    account, token_row = row
+    access_token = decrypt_token(token_row.encrypted_access_token)
+    settings = get_settings()
+    base = "https://graph.facebook.com/v21.0" if settings.meta_login_config_id else "https://graph.instagram.com/v21.0"
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(
+                f"{base}/{account.ig_user_id}/media",
+                params={
+                    "fields": "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count",
+                    "limit": limit,
+                    "access_token": access_token,
+                },
+            )
+            resp.raise_for_status()
+            payload = resp.json()
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Failed to fetch Instagram media feed",
+        ) from exc
+
+    items = payload.get("data", [])
+    return [dict(item) for item in items if isinstance(item, dict)]

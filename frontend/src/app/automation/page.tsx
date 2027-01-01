@@ -10,11 +10,23 @@ interface IgAccount {
   ig_username: string;
 }
 
+interface IgMediaItem {
+  id: string;
+  caption?: string;
+  media_type: string;
+  media_url?: string;
+  thumbnail_url?: string;
+  permalink?: string;
+  like_count?: number;
+  comments_count?: number;
+}
+
 interface RuleRow {
   id: string;
   name: string;
   trigger_type: string;
   is_enabled: boolean;
+  conditions?: { keywords?: string[]; media_id?: string };
 }
 
 const TEMPLATES = [
@@ -58,13 +70,19 @@ export default function AutomationPage() {
   const [tab, setTab] = useState<"builder" | "templates">("builder");
   const [accounts, setAccounts] = useState<IgAccount[]>([]);
   const [accountId, setAccountId] = useState("");
+  const [media, setMedia] = useState<IgMediaItem[]>([]);
+  const [loadingMedia, setLoadingMedia] = useState(false);
+  const [selectedMediaId, setSelectedMediaId] = useState<string>("all");
   const [rules, setRules] = useState<RuleRow[]>([]);
 
   const [name, setName] = useState("Send link on keyword");
   const [keywords, setKeywords] = useState<string[]>(["link"]);
   const [customKw, setCustomKw] = useState("");
   const [replyText, setReplyText] = useState("Here's your link! Let me know if you have any questions.");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [publicCommentReply, setPublicCommentReply] = useState("Sent you a DM! 🙌");
   const [saving, setSaving] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   async function loadRules(accId: string) {
     const auth = getStoredAuth();
@@ -73,19 +91,45 @@ export default function AutomationPage() {
     setRules(data);
   }
 
+  async function loadMedia(accId: string) {
+    const auth = getStoredAuth();
+    if (!auth || !accId) return;
+    setLoadingMedia(true);
+    try {
+      const items = await apiFetch<IgMediaItem[]>(`/instagram/accounts/${accId}/media?limit=12`, auth);
+      setMedia(items);
+    } catch {
+      setMedia([]);
+    } finally {
+      setLoadingMedia(false);
+    }
+  }
+
   useEffect(() => {
     const auth = getStoredAuth();
     if (!auth) return;
+    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const qAcc = params?.get("accountId") || "";
+    const qMedia = params?.get("mediaId") || "";
+    if (qMedia) setSelectedMediaId(qMedia);
+
     apiFetch<IgAccount[]>("/instagram/accounts", auth)
       .then((list) => {
         setAccounts(list);
-        if (list.length > 0) setAccountId(list[0].id);
+        if (qAcc && list.some((a) => a.id === qAcc)) {
+          setAccountId(qAcc);
+        } else if (list.length > 0) {
+          setAccountId(list[0].id);
+        }
       })
       .catch(() => undefined);
   }, []);
 
   useEffect(() => {
-    if (accountId) void loadRules(accountId);
+    if (accountId) {
+      void loadRules(accountId);
+      void loadMedia(accountId);
+    }
   }, [accountId]);
 
   const activeAccount = accounts.find((a) => a.id === accountId);
@@ -106,6 +150,7 @@ export default function AutomationPage() {
     const auth = getStoredAuth();
     if (!auth || !accountId || !replyText.trim()) return;
     setSaving(true);
+    setStatusMsg(null);
     try {
       await apiFetch(`/accounts/${accountId}/automation-rules`, {
         ...auth,
@@ -113,11 +158,21 @@ export default function AutomationPage() {
         body: JSON.stringify({
           name: name || "Keyword Automation",
           trigger_type: "comment_received",
-          conditions: { keywords },
-          actions: { private_reply_dm: replyText },
+          conditions: {
+            keywords,
+            ...(selectedMediaId !== "all" ? { media_id: selectedMediaId } : {}),
+          },
+          actions: {
+            private_reply_dm: replyText,
+            ...(linkUrl.trim() ? { link_url: linkUrl.trim() } : {}),
+            ...(publicCommentReply.trim() ? { public_comment_reply: publicCommentReply.trim() } : {}),
+          },
         }),
       });
       await loadRules(accountId);
+      setStatusMsg("Automation rule saved & live!");
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : "Failed to save rule");
     } finally {
       setSaving(false);
     }
@@ -266,9 +321,75 @@ export default function AutomationPage() {
 
           {/* Right Configuration Panel */}
           <div className="lg:col-span-6 space-y-4">
+            {statusMsg && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-medium text-emerald-800">
+                {statusMsg}
+              </div>
+            )}
+
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                  1. Pick Reel or Post
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMediaId("all")}
+                  className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                    selectedMediaId === "all"
+                      ? "bg-zinc-950 text-white"
+                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
+                  }`}
+                >
+                  All Posts & Reels
+                </button>
+              </div>
+              {loadingMedia ? (
+                <div className="text-xs text-zinc-400">Loading Instagram Reels & Posts...</div>
+              ) : media.length === 0 ? (
+                <div className="text-xs text-zinc-400">
+                  No posts loaded yet — automation will apply to all posts & reels.
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
+                  {media.map((item) => {
+                    const thumb = item.thumbnail_url || item.media_url;
+                    const active = selectedMediaId === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSelectedMediaId(item.id)}
+                        className={`group relative overflow-hidden rounded-xl border text-left transition ${
+                          active
+                            ? "border-2 border-zinc-950 ring-2 ring-[#c8ff00]"
+                            : "border-zinc-200 hover:border-zinc-400"
+                        }`}
+                      >
+                        {thumb ? (
+                          <img
+                            src={thumb}
+                            alt={item.caption?.slice(0, 30) || "Instagram post"}
+                            className="h-24 w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-24 items-center justify-center bg-zinc-100 text-[10px] text-zinc-500">
+                            {item.media_type}
+                          </div>
+                        )}
+                        <div className="bg-white/95 px-2 py-1 text-[10px] font-medium text-zinc-700 truncate">
+                          {item.caption || item.media_type}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
               <div className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                1. Trigger Keywords
+                2. Trigger Keywords
               </div>
               <input
                 type="text"
@@ -318,16 +439,30 @@ export default function AutomationPage() {
             <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-3">
               <div className="flex items-center justify-between">
                 <div className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                  2. They will get a DM with
+                  3. They will get a DM with
                 </div>
                 <Sparkles className="h-4 w-4 text-zinc-400" />
               </div>
               <textarea
-                rows={4}
+                rows={3}
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
                 placeholder="Enter your message here..."
                 className="w-full rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-950"
+              />
+              <input
+                type="url"
+                value={linkUrl}
+                onChange={(e) => setLinkUrl(e.target.value)}
+                placeholder="Optional link URL to include (e.g. https://yourstore.com/offer)"
+                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-950"
+              />
+              <input
+                type="text"
+                value={publicCommentReply}
+                onChange={(e) => setPublicCommentReply(e.target.value)}
+                placeholder="Optional public comment reply (e.g. Sent you a DM!)"
+                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-950"
               />
             </div>
 
@@ -341,7 +476,13 @@ export default function AutomationPage() {
                     key={r.id}
                     className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2 text-xs"
                   >
-                    <span className="font-medium text-zinc-800">{r.name}</span>
+                    <div>
+                      <span className="font-medium text-zinc-800">{r.name}</span>
+                      <span className="ml-2 text-[10px] text-zinc-500">
+                        {r.conditions?.keywords?.join(", ") || "any"} •{" "}
+                        {r.conditions?.media_id ? `Post ${r.conditions.media_id.slice(-6)}` : "All Posts"}
+                      </span>
+                    </div>
                     <button
                       type="button"
                       onClick={() => deleteRule(r.id)}

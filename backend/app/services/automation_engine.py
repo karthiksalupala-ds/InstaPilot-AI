@@ -20,6 +20,12 @@ def _rule_matches(rule: AutomationRule, message: Message, channel: str) -> bool:
     if req_channel and req_channel != channel:
         return False
 
+    req_media_id = conditions.get("media_id")
+    if req_media_id and str(req_media_id) != "all":
+        msg_media_id = str((message.metadata_json or {}).get("media_id") or "")
+        if msg_media_id != str(req_media_id):
+            return False
+
     keywords = conditions.get("keywords", [])
     if isinstance(keywords, list) and keywords:
         lowered = message.content.lower()
@@ -72,22 +78,54 @@ async def evaluate_automation_rules(
 
             private_dm_text = actions.get("private_reply_dm")
             if isinstance(private_dm_text, str) and private_dm_text.strip():
+                link_url = actions.get("link_url")
+                full_dm = private_dm_text.strip()
+                if isinstance(link_url, str) and link_url.strip() and link_url.strip() not in full_dm:
+                    full_dm = f"{full_dm}\n\n{link_url.strip()}"
                 await messaging_client.send_private_reply(
                     ig_user_id=account.ig_user_id,
                     comment_id=comment_id,
-                    text=private_dm_text,
+                    text=full_dm,
                     access_token=access_token,
+                )
+                db.add(
+                    Message(
+                        workspace_id=account.workspace_id,
+                        instagram_account_id=account.id,
+                        conversation_id=conversation.id,
+                        sender_type="ai_agent",
+                        message_type="text",
+                        content=full_dm,
+                        delivery_status="sent",
+                        metadata_json={"rule_id": str(rule.id)},
+                    )
                 )
                 executed_actions.append(f"rule:{rule.id}:private_reply_dm")
 
         if access_token and conversation.channel == "dm":
             auto_dm_text = actions.get("auto_reply_dm")
             if isinstance(auto_dm_text, str) and auto_dm_text.strip():
+                link_url = actions.get("link_url")
+                full_dm = auto_dm_text.strip()
+                if isinstance(link_url, str) and link_url.strip() and link_url.strip() not in full_dm:
+                    full_dm = f"{full_dm}\n\n{link_url.strip()}"
                 await messaging_client.send_dm(
                     ig_user_id=account.ig_user_id,
                     recipient_igsid=customer.ig_scoped_user_id,
-                    text=auto_dm_text,
+                    text=full_dm,
                     access_token=access_token,
+                )
+                db.add(
+                    Message(
+                        workspace_id=account.workspace_id,
+                        instagram_account_id=account.id,
+                        conversation_id=conversation.id,
+                        sender_type="ai_agent",
+                        message_type="text",
+                        content=full_dm,
+                        delivery_status="sent",
+                        metadata_json={"rule_id": str(rule.id)},
+                    )
                 )
                 executed_actions.append(f"rule:{rule.id}:auto_reply_dm")
 
