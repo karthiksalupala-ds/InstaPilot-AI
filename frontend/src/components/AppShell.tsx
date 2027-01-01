@@ -22,6 +22,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { getActiveAccountId, setActiveAccountId } from "@/lib/active-account";
 import { clearAuthSession, getStoredAuth, UserMe } from "@/lib/auth";
+import { PilotCopilot } from "@/components/PilotCopilot";
 
 interface SidebarAccount {
   id: string;
@@ -298,6 +299,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <main className="flex-1 p-6">{children}</main>
       </div>
+
+      {me && activeAccount && (
+        <PilotCopilot accountId={activeAccount.id} igUsername={activeAccount.ig_username} />
+      )}
 
       {/* CreatorFlow-style + New Automation Trigger Modal */}
       {newModalOpen && (

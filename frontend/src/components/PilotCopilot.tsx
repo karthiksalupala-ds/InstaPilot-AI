@@ -1,0 +1,245 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Send, Sparkles, Wand2, X } from "lucide-react";
+import { apiFetch } from "@/lib/api";
+import { getStoredAuth } from "@/lib/auth";
+
+interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+  actions?: string[];
+}
+
+export function PilotCopilot({
+  accountId,
+  igUsername,
+}: {
+  accountId: string;
+  igUsername?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [chips, setChips] = useState<string[]>([
+    "Interview me to build my AGENT.md & Knowledge Base",
+    "What are followers asking most?",
+    "Learn my reply style from past chats",
+  ]);
+  const [messages, setMessages] = useState<ChatTurn[]>([
+    {
+      role: "assistant",
+      content:
+        "Hey! I'm Pilot Copilot. Tell me what you do or ask me anything about your Reels, DMs & insights—I'll build your AGENT.md playbook and Knowledge Base automatically.",
+    },
+  ]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [learning, setLearning] = useState(false);
+
+  useEffect(() => {
+    const auth = getStoredAuth();
+    if (!auth || !accountId || !open) return;
+    apiFetch<{ chips: string[] }>(`/accounts/${accountId}/copilot/suggestions`, auth)
+      .then((res) => {
+        if (res.chips?.length) setChips(res.chips);
+      })
+      .catch(() => undefined);
+  }, [accountId, open]);
+
+  async function sendPrompt(textToSend?: string) {
+    const text = (textToSend ?? input).trim();
+    const auth = getStoredAuth();
+    if (!text || !auth || !accountId || loading) return;
+
+    const nextMessages: ChatTurn[] = [...messages, { role: "user", content: text }];
+    setMessages(nextMessages);
+    if (!textToSend) setInput("");
+    setLoading(true);
+    try {
+      const res = await apiFetch<{
+        reply: string;
+        actions_taken: string[];
+        suggested_chips: string[];
+      }>(`/accounts/${accountId}/copilot/chat`, {
+        ...auth,
+        method: "POST",
+        body: JSON.stringify({
+          message: text,
+          history: nextMessages.slice(-8).map((m) => ({ role: m.role, content: m.content })),
+        }),
+      });
+      setMessages([
+        ...nextMessages,
+        { role: "assistant", content: res.reply, actions: res.actions_taken },
+      ]);
+      if (res.suggested_chips?.length) setChips(res.suggested_chips);
+    } catch (err) {
+      setMessages([
+        ...nextMessages,
+        {
+          role: "assistant",
+          content: err instanceof Error ? err.message : "Could not reach Pilot Copilot.",
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleLearnStyle() {
+    const auth = getStoredAuth();
+    if (!auth || !accountId || learning) return;
+    setLearning(true);
+    try {
+      const res = await apiFetch<{ playbook_md: string; message_count_analyzed: number }>(
+        `/accounts/${accountId}/copilot/learn-style`,
+        { ...auth, method: "POST" }
+      );
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: `Done! I analyzed ${res.message_count_analyzed} past replies and updated your AGENT.md playbook:\n\n${res.playbook_md}`,
+          actions: ["Updated AGENT.md Playbook"],
+        },
+      ]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: err instanceof Error ? err.message : "Failed to learn style.",
+        },
+      ]);
+    } finally {
+      setLearning(false);
+    }
+  }
+
+  if (!accountId) return null;
+
+  return (
+    <>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-zinc-950 px-4 py-2.5 text-xs font-bold text-white shadow-xl border border-zinc-800 transition hover:scale-105"
+        >
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#c8ff00] text-zinc-950">
+            <Sparkles className="h-3 w-3" />
+          </span>
+          Pilot Copilot
+        </button>
+      )}
+
+      {open && (
+        <div className="fixed bottom-5 right-5 z-50 flex h-[540px] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl">
+          <div className="flex items-center justify-between border-b border-zinc-200 bg-zinc-950 px-4 py-3 text-white">
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#c8ff00] text-zinc-950">
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <div className="text-xs font-bold">Pilot Copilot</div>
+                <div className="text-[10px] text-zinc-400">
+                  {igUsername ? `@${igUsername}` : "Active Profile"} • Playbook &amp; Insights
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={learning}
+                onClick={() => void handleLearnStyle()}
+                title="Analyze your past replies to auto-write AGENT.md"
+                className="inline-flex items-center gap-1 rounded-full bg-[#c8ff00] px-2.5 py-1 text-[10px] font-bold text-zinc-950 hover:bg-[#b8f000] disabled:opacity-50"
+              >
+                <Wand2 className="h-3 w-3" />
+                {learning ? "Learning..." : "Learn Style"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-full p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#f9fafb]">
+            {messages.map((m, idx) => (
+              <div
+                key={idx}
+                className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}
+              >
+                <div
+                  className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs whitespace-pre-wrap leading-relaxed ${
+                    m.role === "user"
+                      ? "bg-zinc-950 text-white"
+                      : "bg-white border border-zinc-200 text-zinc-800"
+                  }`}
+                >
+                  {m.content}
+                </div>
+                {m.actions && m.actions.length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {m.actions.map((act) => (
+                      <span
+                        key={act}
+                        className="rounded-full bg-[#c8ff00] px-2 py-0.5 text-[10px] font-bold text-zinc-950"
+                      >
+                        ✓ {act}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+            {loading && (
+              <div className="text-[11px] text-zinc-400 px-1">Pilot Copilot is thinking...</div>
+            )}
+          </div>
+
+          {chips.length > 0 && (
+            <div className="flex gap-1.5 overflow-x-auto border-t border-zinc-100 bg-white px-3 py-2">
+              {chips.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => void sendPrompt(chip)}
+                  className="shrink-0 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[10px] font-semibold text-zinc-700 hover:border-zinc-950 hover:bg-zinc-950 hover:text-white transition"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendPrompt();
+            }}
+            className="flex items-center gap-2 border-t border-zinc-200 bg-white p-2.5"
+          >
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask about insights or teach your AI..."
+              className="flex-1 rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs"
+            />
+            <button
+              type="submit"
+              disabled={loading || !input.trim()}
+              className="rounded-full bg-[#c8ff00] p-2 text-zinc-950 hover:bg-[#b8f000] disabled:opacity-50"
+            >
+              <Send className="h-3.5 w-3.5" />
+            </button>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}
