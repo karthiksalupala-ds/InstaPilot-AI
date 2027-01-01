@@ -7,8 +7,9 @@ class Settings(BaseSettings):
     """Application configuration loaded from environment variables."""
 
     app_env: str = "development"
-    app_name: str = "InstaPilot AI"
+    app_name: str = "PilotGram"
     api_v1_prefix: str = "/api/v1"
+    frontend_url: str = "https://pilotgram.vercel.app"
     cors_origins: str = "http://localhost:3000"
     enable_embedded_worker: bool = False
 
@@ -28,6 +29,10 @@ class Settings(BaseSettings):
     meta_verify_token: str = ""
     meta_login_config_id: str = ""
     meta_redirect_uri: str = "http://localhost:8000/api/v1/instagram/oauth/callback"
+
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "https://pilotgram-api.onrender.com/api/v1/auth/google/callback"
 
     model_config = SettingsConfigDict(
         env_file="../.env",

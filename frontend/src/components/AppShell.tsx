@@ -109,7 +109,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }
 
-  if (pathname === "/welcome" || pathname === "/login" || (pathname === "/" && checkedAuth && !hasAuth)) {
+  if (
+    pathname === "/welcome" ||
+    pathname === "/login" ||
+    pathname === "/privacy" ||
+    pathname === "/terms" ||
+    pathname === "/cookies" ||
+    pathname === "/contact" ||
+    pathname === "/security" ||
+    pathname === "/data-deletion" ||
+    (pathname === "/" && checkedAuth && !hasAuth)
+  ) {
     return <>{children}</>;
   }
 
@@ -120,11 +130,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/logo.jpg"
-            alt="InstaPilot AI"
+            alt="PilotGram"
             className="h-7 w-7 rounded-lg object-cover"
           />
           <span className="text-sm font-extrabold tracking-tight text-zinc-950">
-            INSTAPILOT
+            PILOTGRAM
           </span>
         </div>
 

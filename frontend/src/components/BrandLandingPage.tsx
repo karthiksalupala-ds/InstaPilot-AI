@@ -17,12 +17,12 @@ import {
 
 const FAQS = [
   {
-    q: "Is InstaPilot AI safe for my Instagram account?",
-    a: "Yes. InstaPilot AI connects exclusively through the official Meta Instagram Graph API v21.0 using OAuth 2.0—we never ask for your password and automatically respect Meta's 24-hour messaging window and anti-spam reply rotation.",
+    q: "Is PILOTGRAM AI safe for my Instagram account?",
+    a: "Yes. PILOTGRAM AI connects exclusively through the official Meta Instagram Graph API v21.0 using OAuth 2.0—we never ask for your password and automatically respect Meta's 24-hour messaging window and anti-spam reply rotation.",
   },
   {
     q: "How is this different from ManyChat or CreatorFlow?",
-    a: "CreatorFlow only drops static links; ManyChat forces you to build complex flowcharts and spikes your bill per active contact when a Reel goes viral. InstaPilot gives you an AI brain (AGENT.md + Knowledge Base), a full Reels Studio with AI video analysis, and built-in CRM in one place.",
+    a: "CreatorFlow only drops static links; ManyChat forces you to build complex flowcharts and spikes your bill per active contact when a Reel goes viral. PILOTGRAM gives you an AI brain (AGENT.md + Knowledge Base), a full Reels Studio with AI video analysis, and built-in CRM in one place.",
   },
   {
     q: "Do I have to build complex flowcharts?",
@@ -44,8 +44,8 @@ export function BrandLandingPage() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.jpg" alt="InstaPilot AI" className="h-8 w-8 rounded-lg object-cover" />
-            <span className="text-sm font-extrabold tracking-tight text-zinc-950">INSTAPILOT</span>
+            <img src="/logo.jpg" alt="PILOTGRAM AI" className="h-8 w-8 rounded-lg object-cover" />
+            <span className="text-sm font-extrabold tracking-tight text-zinc-950">PILOTGRAM</span>
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-xs font-semibold text-zinc-500">
@@ -57,6 +57,9 @@ export function BrandLandingPage() {
             </a>
             <a href="#how-it-works" className="hover:text-zinc-950 transition">
               How It Works
+            </a>
+            <a href="#pricing" className="hover:text-zinc-950 transition">
+              Pricing
             </a>
             <a href="#faq" className="hover:text-zinc-950 transition">
               FAQ
@@ -86,14 +89,14 @@ export function BrandLandingPage() {
           {/* Left Copy */}
           <div className="lg:col-span-5 space-y-6">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.jpg" alt="InstaPilot" className="h-10 w-10 rounded-xl object-cover shadow-xs" />
+            <img src="/logo.jpg" alt="PILOTGRAM" className="h-10 w-10 rounded-xl object-cover shadow-xs" />
 
             <h1 className="text-4xl font-extrabold tracking-tight text-zinc-950 sm:text-5xl leading-[1.06]">
               Introducing an AI Agent for your Instagram messages
             </h1>
 
             <p className="text-base text-zinc-600 leading-relaxed">
-              InstaPilot AI replies 24/7 with personalized support in your voice, turns Reel comments into
+              PILOTGRAM AI replies 24/7 with personalized support in your voice, turns Reel comments into
               instant DMs, and publishes Reels with AI hooks—right where your followers already reach you.
             </p>
 
@@ -267,7 +270,7 @@ export function BrandLandingPage() {
               Your Instagram, <span className="text-rose-600">upgraded</span>
             </h2>
             <p className="text-sm text-zinc-600">
-              From replying to comments and answering DMs to publishing Reels with AI Viral Score—InstaPilot does the heavy lifting.
+              From replying to comments and answering DMs to publishing Reels with AI Viral Score—PILOTGRAM does the heavy lifting.
             </p>
           </div>
 
@@ -397,7 +400,7 @@ export function BrandLandingPage() {
         </div>
       </section>
 
-      {/* 5. How InstaPilot Works in 3 Easy Steps */}
+      {/* 5. How PILOTGRAM Works in 3 Easy Steps */}
       <section id="how-it-works" className="bg-[#F4F5F7] py-16 border-y border-zinc-200/80 scroll-mt-16">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-10">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -453,7 +456,86 @@ export function BrandLandingPage() {
         </div>
       </section>
 
-      {/* 6. FAQ + Meta Compliance Strip */}
+      {/* 6. Simple Flat-Rate Pricing (No Viral Tax) */}
+      <section id="pricing" className="py-16 border-b border-zinc-200 scroll-mt-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-10">
+          <div className="text-center max-w-2xl mx-auto space-y-2">
+            <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-rose-600">
+              Predictable Pricing
+            </div>
+            <h2 className="text-3xl font-extrabold tracking-tight text-zinc-950">
+              Zero per-contact viral tax.
+            </h2>
+            <p className="text-sm text-zinc-600">
+              Go viral without worrying about your monthly bill exploding.
+            </p>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-3">
+            {[
+              {
+                name: "Free Beta",
+                price: "₹0",
+                sub: "Forever free for getting started",
+                features: ["1 Instagram Professional account", "Comment-to-DM & Story Replies", "AI DM replies & AGENT.md", "Reels Studio + Viral Score"],
+                cta: "Start Free",
+                highlight: false,
+              },
+              {
+                name: "Creator Pro",
+                price: "₹799",
+                sub: "per month • Flat rate",
+                features: ["Up to 3 Instagram accounts", "Unlimited Comment-to-DM & Contacts", "Anti-Spam 5x Reply Rotation", "Auto-CRM + Follower Growth Radar"],
+                cta: "Start Pro Trial",
+                highlight: true,
+              },
+              {
+                name: "Agency",
+                price: "₹2,499",
+                sub: "per month • Multi-brand",
+                features: ["Up to 15 client accounts", "Isolated Client Workspaces & Team", "Unified Multi-Account Inbox", "Priority Meta Review & Support"],
+                cta: "Contact Sales",
+                highlight: false,
+              },
+            ].map((plan) => (
+              <div
+                key={plan.name}
+                className={`rounded-3xl p-7 flex flex-col justify-between space-y-6 ${
+                  plan.highlight
+                    ? "bg-zinc-950 text-white border-2 border-zinc-950 shadow-xl"
+                    : "bg-white text-zinc-950 border border-zinc-200"
+                }`}
+              >
+                <div className="space-y-3">
+                  <div className="text-sm font-bold">{plan.name}</div>
+                  <div className="text-4xl font-extrabold tracking-tight">{plan.price}</div>
+                  <div className={`text-xs ${plan.highlight ? "text-zinc-400" : "text-zinc-500"}`}>{plan.sub}</div>
+                  <ul className="space-y-2 pt-3 text-xs">
+                    {plan.features.map((f) => (
+                      <li key={f} className="flex items-center gap-2">
+                        <Check className={`h-3.5 w-3.5 shrink-0 ${plan.highlight ? "text-rose-400" : "text-emerald-600"}`} />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <Link
+                  href={plan.name === "Agency" ? "/contact" : "/login?mode=register"}
+                  className={`block w-full rounded-full py-2.5 text-center text-xs font-bold transition ${
+                    plan.highlight
+                      ? "bg-gradient-to-r from-[#E1306C] to-[#F77737] text-white hover:brightness-110"
+                      : "bg-zinc-950 text-white hover:bg-zinc-800"
+                  }`}
+                >
+                  {plan.cta}
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 7. FAQ + Meta Compliance Strip */}
       <section id="faq" className="py-16 scroll-mt-16">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 space-y-10">
           <div className="text-center space-y-2">
@@ -531,8 +613,8 @@ export function BrandLandingPage() {
             <div className="lg:col-span-4 space-y-4">
               <div className="flex items-center gap-2.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo.jpg" alt="InstaPilot AI" className="h-8 w-8 rounded-lg object-cover" />
-                <span className="text-base font-extrabold tracking-tight text-white">INSTAPILOT</span>
+                <img src="/logo.jpg" alt="PILOTGRAM AI" className="h-8 w-8 rounded-lg object-cover" />
+                <span className="text-base font-extrabold tracking-tight text-white">PILOTGRAM</span>
               </div>
               <p className="text-sm font-bold text-white">
                 More clicks, leads &amp; sales from Instagram.
@@ -596,11 +678,13 @@ export function BrandLandingPage() {
                   Company &amp; Legal
                 </div>
                 <ul className="space-y-2 text-zinc-400">
-                  <li><Link href="/login" className="hover:text-white transition">Get Started Free</Link></li>
+                  <li><Link href="/login?mode=register" className="hover:text-white transition">Get Started Free</Link></li>
                   <li><Link href="/login" className="hover:text-white transition">Sign In</Link></li>
-                  <li><a href="#faq" className="hover:text-white transition">FAQ</a></li>
+                  <li><Link href="/contact" className="hover:text-white transition">Contact Support</Link></li>
+                  <li><Link href="/security" className="hover:text-white transition">Security &amp; Meta</Link></li>
                   <li><Link href="/privacy" className="hover:text-white transition">Privacy Policy</Link></li>
                   <li><Link href="/terms" className="hover:text-white transition">Terms of Service</Link></li>
+                  <li><Link href="/cookies" className="hover:text-white transition">Cookie Policy</Link></li>
                   <li><Link href="/data-deletion" className="hover:text-white transition">Data Deletion</Link></li>
                 </ul>
               </div>
@@ -610,7 +694,7 @@ export function BrandLandingPage() {
           {/* Bottom Legal & Meta Disclaimer Bar */}
           <div className="grid gap-6 border-t border-white/10 pt-8 md:grid-cols-12 text-[11px] text-zinc-500">
             <div className="md:col-span-5 space-y-2">
-              <div className="font-semibold text-zinc-300">© 2027 InstaPilot AI. All rights reserved.</div>
+              <div className="font-semibold text-zinc-300">© 2027 PILOTGRAM AI. All rights reserved.</div>
               <div className="flex flex-wrap items-center gap-4">
                 <Link href="/privacy" className="hover:text-zinc-300">Privacy</Link>
                 <Link href="/terms" className="hover:text-zinc-300">Terms</Link>
@@ -618,15 +702,15 @@ export function BrandLandingPage() {
               </div>
             </div>
             <div className="md:col-span-7 leading-relaxed">
-              Instagram is a trademark of Meta Platforms, Inc. InstaPilot AI is not affiliated with or endorsed by
-              Meta Platforms, Inc. InstaPilot AI uses Instagram&apos;s official Graph API and respects Meta&apos;s
+              Instagram is a trademark of Meta Platforms, Inc. PILOTGRAM AI is not affiliated with or endorsed by
+              Meta Platforms, Inc. PILOTGRAM AI uses Instagram&apos;s official Graph API and respects Meta&apos;s
               24-hour messaging window and community guidelines.
             </div>
           </div>
 
           {/* Subtle Oversized Watermark */}
           <div className="select-none overflow-hidden text-center text-[13vw] font-black leading-none tracking-tighter text-white/[0.04]">
-            INSTAPILOT
+            PILOTGRAM
           </div>
         </div>
       </footer>

@@ -1,15 +1,15 @@
 export default function TermsPage() {
   return (
-    <div className="mx-auto max-w-3xl py-8">
+    <div className="mx-auto max-w-3xl py-10 px-4">
       <div className="rounded-2xl border border-zinc-200 bg-white p-8 shadow-xs space-y-4 text-sm text-zinc-700 leading-relaxed">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
-            Terms of Service — InstaPilot AI
+            Terms of Service — PilotGram
           </h1>
-          <p className="text-xs text-zinc-500 mt-1">Effective Date: November 26, 2026</p>
+          <p className="text-xs text-zinc-500 mt-1">Effective Date: January 1, 2027</p>
         </div>
         <p>
-          By using InstaPilot AI, you agree to connect only Instagram Professional accounts you own or
+          By using PilotGram, you agree to connect only Instagram Professional accounts you own or
           are authorized to manage, and to comply with Meta Platform Terms and Instagram Community
           Guidelines.
         </p>

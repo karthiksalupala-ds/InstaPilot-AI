@@ -1,9 +1,9 @@
 export default function DataDeletionPage() {
   return (
-    <div className="mx-auto max-w-3xl py-8">
+    <div className="mx-auto max-w-3xl py-10 px-4">
       <div className="rounded-2xl border border-zinc-200 bg-white p-8 shadow-xs space-y-4 text-sm text-zinc-700 leading-relaxed">
         <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
-          User Data Deletion — InstaPilot AI
+          User Data Deletion — PilotGram
         </h1>
         <p>
           You can disconnect your Instagram account and delete all associated OAuth tokens, messages,

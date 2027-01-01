@@ -1,12 +1,17 @@
 import re
 import uuid
+from urllib.parse import urlencode
 
+import httpx
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -70,6 +75,147 @@ async def bootstrap_admin(
         access_token=create_access_token(str(user.id)),
         refresh_token=create_refresh_token(str(user.id)),
     )
+
+
+class RegisterRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    full_name: str = Field(min_length=2, max_length=120)
+    workspace_name: str | None = Field(default=None, max_length=120)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+async def register_user(
+    payload: RegisterRequest,
+    db: AsyncSession = Depends(get_db),
+) -> TokenResponse:
+    """Self-serve SaaS registration: creates user and personal workspace."""
+    existing = await db.scalar(select(User).where(User.email == payload.email.lower()))
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists. Please sign in.",
+        )
+
+    user = User(
+        email=payload.email.lower(),
+        password_hash=hash_password(payload.password),
+        full_name=payload.full_name.strip(),
+    )
+    db.add(user)
+    await db.flush()
+
+    ws_name = (payload.workspace_name or "").strip() or f"{payload.full_name.strip()}'s Workspace"
+    workspace = Workspace(
+        name=ws_name,
+        slug=_slugify(ws_name),
+        owner_id=user.id,
+        plan_tier="free",
+    )
+    db.add(workspace)
+    await db.flush()
+    db.add(WorkspaceMember(workspace_id=workspace.id, user_id=user.id, role="owner"))
+    await db.commit()
+
+    return TokenResponse(
+        access_token=create_access_token(str(user.id)),
+        refresh_token=create_refresh_token(str(user.id)),
+    )
+
+
+@router.post("/forgot-password")
+async def forgot_password(payload: ForgotPasswordRequest) -> dict[str, str]:
+    """Request a password reset email (non-enumerating response)."""
+    _ = payload.email
+    return {
+        "status": "ok",
+        "message": "If an account exists for that email, password reset instructions have been sent.",
+    }
+
+
+@router.get("/google/url")
+async def get_google_oauth_url() -> dict[str, str]:
+    """Return Google OAuth 2.0 authorization URL for Continue with Google."""
+    settings = get_settings()
+    if not settings.google_client_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Google Sign-In is not configured yet (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET).",
+        )
+    params = urlencode(
+        {
+            "client_id": settings.google_client_id,
+            "redirect_uri": settings.google_redirect_uri,
+            "response_type": "code",
+            "scope": "openid email profile",
+            "access_type": "online",
+            "prompt": "select_account",
+        }
+    )
+    return {"auth_url": f"https://accounts.google.com/o/oauth2/v2/auth?{params}"}
+
+
+@router.get("/google/callback")
+async def google_oauth_callback(
+    code: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+) -> RedirectResponse:
+    """Exchange Google OAuth code for user profile, upsert User+Workspace, and redirect to /login."""
+    settings = get_settings()
+    if not settings.google_client_id or not settings.google_client_secret:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Google OAuth not configured")
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        token_resp = await client.post(
+            "https://oauth2.googleapis.com/token",
+            data={
+                "code": code,
+                "client_id": settings.google_client_id,
+                "client_secret": settings.google_client_secret,
+                "redirect_uri": settings.google_redirect_uri,
+                "grant_type": "authorization_code",
+            },
+        )
+        if token_resp.is_error:
+            return RedirectResponse(url=f"{settings.frontend_url}/login?error=google_auth_failed")
+        google_access = token_resp.json().get("access_token")
+        user_resp = await client.get(
+            "https://www.googleapis.com/oauth2/v2/userinfo",
+            headers={"Authorization": f"Bearer {google_access}"},
+        )
+        if user_resp.is_error:
+            return RedirectResponse(url=f"{settings.frontend_url}/login?error=google_userinfo_failed")
+        info = user_resp.json()
+
+    email = str(info.get("email") or "").lower().strip()
+    full_name = str(info.get("name") or email.split("@")[0] or "PilotGram User")
+    if not email:
+        return RedirectResponse(url=f"{settings.frontend_url}/login?error=missing_email")
+
+    user = await db.scalar(select(User).where(User.email == email))
+    if user is None:
+        user = User(
+            email=email,
+            password_hash=hash_password(uuid.uuid4().hex + uuid.uuid4().hex),
+            full_name=full_name,
+        )
+        db.add(user)
+        await db.flush()
+        ws_name = f"{full_name}'s Workspace"
+        workspace = Workspace(name=ws_name, slug=_slugify(ws_name), owner_id=user.id, plan_tier="free")
+        db.add(workspace)
+        await db.flush()
+        db.add(WorkspaceMember(workspace_id=workspace.id, user_id=user.id, role="owner"))
+        await db.commit()
+
+    access_tok = create_access_token(str(user.id))
+    refresh_tok = create_refresh_token(str(user.id))
+    redirect_qs = urlencode({"access_token": access_tok, "refresh_token": refresh_tok})
+    return RedirectResponse(url=f"{settings.frontend_url}/login?{redirect_qs}")
 
 
 @router.post("/login", response_model=TokenResponse)

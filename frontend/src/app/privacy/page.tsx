@@ -1,16 +1,16 @@
 export default function PrivacyPolicyPage() {
   return (
-    <div className="mx-auto max-w-3xl py-8">
+    <div className="mx-auto max-w-3xl py-10 px-4">
       <div className="rounded-2xl border border-zinc-200 bg-white p-8 shadow-xs space-y-4 text-sm text-zinc-700 leading-relaxed">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
-            Privacy Policy — InstaPilot AI
+            Privacy Policy — PilotGram
           </h1>
-          <p className="text-xs text-zinc-500 mt-1">Effective Date: November 26, 2026</p>
+          <p className="text-xs text-zinc-500 mt-1">Effective Date: January 1, 2027</p>
         </div>
         <p>
-          InstaPilot AI connects to Instagram Professional accounts via official Meta APIs solely to
-          process authorized Direct Messages, comments, and workspace CRM data.
+          PilotGram connects to Instagram Professional accounts via official Meta APIs solely to
+          process authorized Direct Messages, comments, Reels publishing, and workspace CRM data.
         </p>
         <h2 className="text-base font-bold text-zinc-950 pt-2">Data We Process</h2>
         <ul className="list-disc pl-5 space-y-1">
