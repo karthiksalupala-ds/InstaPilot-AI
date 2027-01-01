@@ -99,11 +99,14 @@ export default function OverviewPage() {
     const auth = getStoredAuth();
     if (!auth || !accId) return;
     setLoadingMedia(true);
+    const qs = `?account_id=${accId}`;
     try {
-      const [mediaList, ruleList] = await Promise.all([
+      const [kpiData, mediaList, ruleList] = await Promise.all([
+        apiFetch<OverviewKPIs>(`/analytics/overview${qs}`, auth).catch(() => null),
         apiFetch<IgMediaItem[]>(`/instagram/accounts/${accId}/media?limit=12`, auth).catch(() => []),
         apiFetch<RuleRow[]>(`/accounts/${accId}/automation-rules`, auth).catch(() => []),
       ]);
+      if (kpiData) setKpis(kpiData);
       setMedia(mediaList);
       setRules(ruleList);
     } finally {

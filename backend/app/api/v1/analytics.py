@@ -1,11 +1,16 @@
+import json
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from langchain_core.messages import HumanMessage, SystemMessage
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_workspace_role
+from app.core.config import get_settings
 from app.db.session import get_db
 from app.models.messaging import Message
 from app.models.operations import AgentExecutionLog, Lead, Notification
@@ -15,6 +20,7 @@ from app.schemas.analytics import (
     AnalyticsOverviewResponse,
     NotificationResponse,
 )
+from app.services.llm_factory import get_chat_model
 
 router = APIRouter(tags=["analytics"])
 
@@ -97,6 +103,95 @@ async def get_analytics_overview(
         converted_leads=converted_leads,
         total_tokens=total_tokens,
     )
+
+
+@router.get("/analytics/intent-radar")
+async def get_intent_radar(
+    account_id: uuid.UUID | None = Query(default=None),
+    days: int = Query(default=30, ge=1, le=365),
+    caller: WorkspaceMember = Depends(require_workspace_role("owner", "admin", "operator", "viewer")),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Summarize follower intents, top questions, and AI-suggested next Reel topics."""
+    since = datetime.now(UTC) - timedelta(days=days)
+    log_filter = [
+        AgentExecutionLog.workspace_id == caller.workspace_id,
+        AgentExecutionLog.created_at >= since,
+    ]
+    msg_filter = [
+        Message.workspace_id == caller.workspace_id,
+        Message.sender_type == "customer",
+        Message.created_at >= since,
+    ]
+    if account_id is not None:
+        log_filter.append(AgentExecutionLog.instagram_account_id == account_id)
+        msg_filter.append(Message.instagram_account_id == account_id)
+
+    intent_rows = (
+        await db.execute(
+            select(AgentExecutionLog.intent, func.count())
+            .where(*log_filter)
+            .group_by(AgentExecutionLog.intent)
+            .order_by(func.count().desc())
+        )
+    ).all()
+    intent_counts = [
+        {"intent": str(intent or "general"), "count": int(cnt)} for intent, cnt in intent_rows
+    ]
+
+    recent_msgs = (
+        await db.scalars(
+            select(Message.content)
+            .where(*msg_filter)
+            .order_by(Message.created_at.desc())
+            .limit(25)
+        )
+    ).all()
+    sample_texts = [m.strip() for m in recent_msgs if m and m.strip()][:15]
+
+    top_questions: list[str] = []
+    reel_ideas: list[str] = []
+    if sample_texts and get_settings().gemini_api_key:
+        try:
+            llm = get_chat_model("gemini", "gemini-3.5-flash-lite", 0.3)
+            prompt = (
+                "Analyze these real Instagram follower DMs/comments and return ONLY valid JSON with keys "
+                '`"top_questions"` (array of up to 4 short clustered themes/questions) and '
+                '`"reel_ideas"` (array of up to 3 specific Reel or automation ideas based on what followers ask):\n\n'
+                + "\n".join(f"- {t[:180]}" for t in sample_texts)
+            )
+            resp = await llm.ainvoke([
+                SystemMessage(content="You are an Instagram growth strategist. Output valid JSON only."),
+                HumanMessage(content=prompt),
+            ])
+            raw = resp.content
+            if isinstance(raw, list):
+                raw = "\n".join(
+                    str(b.get("text", "")) for b in raw if isinstance(b, dict) and b.get("text")
+                )
+            text = str(raw).strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+            parsed = json.loads(text)
+            if isinstance(parsed.get("top_questions"), list):
+                top_questions = [str(q) for q in parsed["top_questions"][:4]]
+            if isinstance(parsed.get("reel_ideas"), list):
+                reel_ideas = [str(r) for r in parsed["reel_ideas"][:3]]
+        except (ValueError, RuntimeError, OSError) as exc:
+            logging.getLogger(__name__).warning("Intent radar LLM fallback: %s", exc)
+
+    if not top_questions and sample_texts:
+        top_questions = list(dict.fromkeys(sample_texts))[:4]
+    if not reel_ideas:
+        reel_ideas = [
+            "Reel: Behind-the-scenes workflow + 'Comment LINK for presets/tools'",
+            "Reel: Pricing & packages breakdown + 'Comment PRICE for details'",
+        ]
+
+    return {
+        "intents": intent_counts,
+        "top_questions": top_questions,
+        "reel_ideas": reel_ideas,
+        "sample_count": len(sample_texts),
+    }
 
 
 @router.get("/logs/agent-executions", response_model=list[AgentExecutionLogResponse])

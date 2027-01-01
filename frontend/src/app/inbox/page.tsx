@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { getActiveAccountId, onActiveAccountChange } from "@/lib/active-account";
 import { getStoredAuth } from "@/lib/auth";
 
 interface IgAccount {
@@ -40,6 +41,8 @@ interface ConvDetail {
 
 export default function InboxPage() {
   const [accounts, setAccounts] = useState<IgAccount[]>([]);
+  const [activeId, setActiveId] = useState("");
+  const [scope, setScope] = useState<"active" | "all">("active");
   const [simAccountId, setSimAccountId] = useState("");
   const [simMsg, setSimMsg] = useState("");
   const [simLoading, setSimLoading] = useState(false);
@@ -49,16 +52,6 @@ export default function InboxPage() {
   const [replyText, setReplyText] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  async function loadList() {
-    const auth = getStoredAuth();
-    if (!auth) return;
-    const data = await apiFetch<ConvItem[]>("/inbox/conversations", auth);
-    setConversations(data);
-    if (data.length > 0 && !active) {
-      await loadThread(data[0].id);
-    }
-  }
-
   async function loadThread(convId: string) {
     const auth = getStoredAuth();
     if (!auth) return;
@@ -66,18 +59,39 @@ export default function InboxPage() {
     setActive(detail);
   }
 
+  async function loadList(accId = activeId, curScope = scope, selectFirst = false) {
+    const auth = getStoredAuth();
+    if (!auth) return;
+    const qs = curScope === "active" && accId ? `?account_id=${accId}` : "";
+    const data = await apiFetch<ConvItem[]>(`/inbox/conversations${qs}`, auth);
+    setConversations(data);
+    if (data.length > 0 && (selectFirst || !active)) {
+      await loadThread(data[0].id);
+    } else if (data.length === 0) {
+      setActive(null);
+    }
+  }
+
   useEffect(() => {
     const auth = getStoredAuth();
+    const initialActive = getActiveAccountId();
+    setActiveId(initialActive);
     if (auth) {
       apiFetch<IgAccount[]>("/instagram/accounts", auth)
         .then((accs) => {
           setAccounts(accs);
-          if (accs.length > 0) setSimAccountId(accs[0].id);
+          const preferred = accs.find((a) => a.id === initialActive) || accs[0];
+          if (preferred) setSimAccountId(preferred.id);
         })
         .catch(() => undefined);
     }
-    void loadList().catch(() => undefined);
-    if (!auth) return;
+    void loadList(initialActive, scope, true).catch(() => undefined);
+    const unsub = onActiveAccountChange((newId) => {
+      setActiveId(newId);
+      if (newId) setSimAccountId(newId);
+      void loadList(newId, scope, true).catch(() => undefined);
+    });
+    if (!auth) return unsub;
 
     const controller = new AbortController();
     const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
@@ -98,15 +112,23 @@ export default function InboxPage() {
           if (done) break;
           const chunk = decoder.decode(value);
           if (chunk.includes("message.received")) {
-            void loadList().catch(() => undefined);
+            void loadList(getActiveAccountId(), scope).catch(() => undefined);
           }
         }
       })
       .catch(() => undefined);
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      unsub();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    void loadList(activeId, scope, true).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope]);
 
   async function simulateIncomingDM(e: React.FormEvent) {
     e.preventDefault();
@@ -175,11 +197,33 @@ export default function InboxPage() {
 
   return (
     <div className="space-y-4 max-w-6xl">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Unified Inbox</h1>
-        <p className="text-sm text-zinc-500">
-          Centralized DMs & comment threads with AI summaries, approvals, and human handoff.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Unified Inbox</h1>
+          <p className="text-sm text-zinc-500">
+            Centralized DMs &amp; comment threads with AI summaries, approvals, and human handoff.
+          </p>
+        </div>
+        <div className="inline-flex rounded-full border border-zinc-200 bg-white p-1 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setScope("active")}
+            className={`rounded-full px-3.5 py-1 transition ${
+              scope === "active" ? "bg-zinc-950 text-white" : "text-zinc-600"
+            }`}
+          >
+            Active Profile
+          </button>
+          <button
+            type="button"
+            onClick={() => setScope("all")}
+            className={`rounded-full px-3.5 py-1 transition ${
+              scope === "all" ? "bg-zinc-950 text-white" : "text-zinc-600"
+            }`}
+          >
+            All Profiles
+          </button>
+        </div>
       </div>
 
       <form

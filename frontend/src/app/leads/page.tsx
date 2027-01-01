@@ -37,13 +37,41 @@ export default function LeadsPage() {
     await loadLeads();
   }
 
+  function exportCsv() {
+    const header = ["Customer ID", "Interest", "Status", "Notes"];
+    const rows = leads.map((l) => [
+      l.customer_id,
+      (l.interest_category || "").replace(/"/g, '""'),
+      l.status,
+      (l.notes || "").replace(/"/g, '""'),
+    ]);
+    const csv = [header, ...rows].map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "instapilot-leads.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-6 max-w-6xl">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Contacts & CRM</h1>
-        <p className="text-sm text-zinc-500">
-          Track AI-captured and operator-managed leads across all connected Instagram accounts.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Contacts & CRM</h1>
+          <p className="text-sm text-zinc-500">
+            Track AI-qualified and operator-managed leads across your Instagram accounts.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={exportCsv}
+          disabled={leads.length === 0}
+          className="rounded-full border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-50 disabled:opacity-50"
+        >
+          Export CSV ({leads.length})
+        </button>
       </div>
 
       <div className="rounded-2xl border border-zinc-200 bg-white shadow-xs overflow-hidden">
