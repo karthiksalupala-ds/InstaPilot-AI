@@ -138,11 +138,12 @@ export default function ReelsStudioPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function runAiCompose(filenameOverride?: string | null): Promise<boolean> {
+  async function runAiCompose(filenameOverride?: string | null, videoUrlOverride?: string): Promise<boolean> {
     const auth = getStoredAuth();
     if (!auth || !accountId) return false;
     const fn = filenameOverride !== undefined ? filenameOverride : uploadedFilename;
-    if (!fn && !topic.trim() && !caption.trim()) return false;
+    const vUrl = videoUrlOverride !== undefined ? videoUrlOverride : videoUrl;
+    if (!fn && !vUrl.trim() && !topic.trim() && !caption.trim()) return false;
     setAiLoading(true);
     setError(null);
     try {
@@ -161,6 +162,7 @@ export default function ReelsStudioPage() {
           instagram_account_id: accountId,
           topic: topic.trim() || caption.trim().slice(0, 300),
           filename: fn,
+          video_url: vUrl.trim() || null,
           auto_dm_keyword: autoDmEnabled ? dmKeywords.split(",")[0]?.trim() || "LINK" : null,
         }),
       });
@@ -207,7 +209,7 @@ export default function ReelsStudioPage() {
       setVideoUrl(data.video_url);
       setUploadedFilename(data.filename || null);
       setStatusMsg("Video uploaded! AI is watching it to write your caption & Viral Score...");
-      const ok = await runAiCompose(data.filename || null);
+      const ok = await runAiCompose(data.filename || null, data.video_url);
       setStatusMsg(ok ? "Video uploaded & AI caption ready!" : "Video uploaded! Click 'Rewrite with AI' or write a caption.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");

@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     google_redirect_uri: str = "https://pilotgram-api.onrender.com/api/v1/auth/google/callback"
 
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
+    supabase_reels_bucket: str = "reels-media"
+
     model_config = SettingsConfigDict(
         env_file="../.env",
         env_file_encoding="utf-8",

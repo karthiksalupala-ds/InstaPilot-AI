@@ -1,11 +1,13 @@
 import base64
 import json
+import logging
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
+import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -14,6 +16,7 @@ from sqlalchemy import Table, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_workspace_role
+from app.core.config import get_settings
 from app.core.crypto import decrypt_token
 from app.db.session import get_db
 from app.models.instagram import Agent, InstagramAccount, OAuthToken
@@ -26,6 +29,83 @@ from app.services.llm_factory import get_chat_model
 router = APIRouter(prefix="/reels", tags=["reels"])
 REELS_MEDIA_DIR = Path("reels_media")
 MAX_VIDEO_BYTES = 60 * 1024 * 1024
+logger = logging.getLogger(__name__)
+
+
+async def _upload_media_asset(
+    *,
+    data: bytes,
+    safe_name: str,
+    content_type: str,
+    request: Request,
+) -> str:
+    """Upload video/cover to Supabase Storage if configured, otherwise local disk."""
+    settings = get_settings()
+    sb_url = settings.supabase_url.rstrip("/")
+    sb_key = settings.supabase_service_role_key.strip()
+    bucket = settings.supabase_reels_bucket.strip() or "reels-media"
+
+    if sb_url and sb_key:
+        headers = {
+            "Authorization": f"Bearer {sb_key}",
+            "apikey": sb_key,
+            "Content-Type": content_type,
+            "x-upsert": "true",
+        }
+        upload_url = f"{sb_url}/storage/v1/object/{bucket}/{safe_name}"
+        async with httpx.AsyncClient(timeout=45.0) as client:
+            resp = await client.post(upload_url, headers=headers, content=data)
+            if resp.status_code in (400, 404):
+                await client.post(
+                    f"{sb_url}/storage/v1/bucket",
+                    headers={
+                        "Authorization": f"Bearer {sb_key}",
+                        "apikey": sb_key,
+                        "Content-Type": "application/json",
+                    },
+                    json={"id": bucket, "name": bucket, "public": True},
+                )
+                resp = await client.post(upload_url, headers=headers, content=data)
+            if not resp.is_error:
+                return f"{sb_url}/storage/v1/object/public/{bucket}/{safe_name}"
+            logger.warning("Supabase Storage upload failed (%s), falling back to local disk", resp.status_code)
+
+    REELS_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+    (REELS_MEDIA_DIR / safe_name).write_bytes(data)
+    base_url = str(request.base_url).rstrip("/")
+    if request.headers.get("x-forwarded-proto") == "https" and base_url.startswith("http://"):
+        base_url = "https://" + base_url[len("http://") :]
+    return f"{base_url}/api/v1/reels/media/{safe_name}"
+
+
+async def _delete_media_asset(media_url: str | None) -> None:
+    """Delete temporary Reel video/cover from Supabase Storage or local disk after publish."""
+    if not media_url:
+        return
+    settings = get_settings()
+    sb_url = settings.supabase_url.rstrip("/")
+    sb_key = settings.supabase_service_role_key.strip()
+    bucket = settings.supabase_reels_bucket.strip() or "reels-media"
+
+    public_prefix = f"{sb_url}/storage/v1/object/public/{bucket}/" if sb_url else ""
+    if public_prefix and sb_key and media_url.startswith(public_prefix):
+        obj_name = media_url[len(public_prefix) :].split("?", 1)[0]
+        if obj_name:
+            try:
+                async with httpx.AsyncClient(timeout=15.0) as client:
+                    await client.delete(
+                        f"{sb_url}/storage/v1/object/{bucket}/{obj_name}",
+                        headers={"Authorization": f"Bearer {sb_key}", "apikey": sb_key},
+                    )
+            except httpx.HTTPError as exc:
+                logger.warning("Failed to delete Supabase asset %s: %s", obj_name, exc)
+        return
+
+    match = re.search(r"/api/v1/reels/media/([a-f0-9]{32}\.(?:mp4|mov|jpg|png))$", media_url)
+    if match:
+        local_file = REELS_MEDIA_DIR / match.group(1)
+        if local_file.exists():
+            local_file.unlink(missing_ok=True)
 
 
 async def ensure_reels_table(db: AsyncSession) -> None:
@@ -74,6 +154,7 @@ class ReelAiComposeRequest(BaseModel):
     instagram_account_id: uuid.UUID
     topic: str = Field(default="", max_length=500)
     filename: str | None = Field(default=None, max_length=120)
+    video_url: str | None = Field(default=None, max_length=1500)
     auto_dm_keyword: str | None = Field(default=None, max_length=40)
 
 
@@ -197,6 +278,10 @@ async def execute_reel_publish(db: AsyncSession, reel: ScheduledReel) -> Schedul
 
     await db.commit()
     await db.refresh(reel)
+
+    # Auto-delete temporary Reel video & cover from Supabase/local storage after IG publish
+    await _delete_media_asset(reel.video_url)
+    await _delete_media_asset(reel.cover_url)
     return reel
 
 
@@ -221,14 +306,15 @@ async def upload_reel_video(
             detail="Video must be 60 MB or smaller.",
         )
 
-    REELS_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
     safe_name = f"{uuid.uuid4().hex}{ext}"
-    (REELS_MEDIA_DIR / safe_name).write_bytes(data)
-
-    base_url = str(request.base_url).rstrip("/")
-    if request.headers.get("x-forwarded-proto") == "https" and base_url.startswith("http://"):
-        base_url = "https://" + base_url[len("http://") :]
-    return {"video_url": f"{base_url}/api/v1/reels/media/{safe_name}", "filename": safe_name}
+    content_type = "video/mp4" if ext == ".mp4" else "video/quicktime"
+    video_url = await _upload_media_asset(
+        data=data,
+        safe_name=safe_name,
+        content_type=content_type,
+        request=request,
+    )
+    return {"video_url": video_url, "filename": safe_name}
 
 
 @router.post("/upload-cover")
@@ -248,15 +334,16 @@ async def upload_reel_cover(
     if len(data) > 8 * 1024 * 1024:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cover image max 8 MB.")
 
-    REELS_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
     norm_ext = ".jpg" if ext == ".jpeg" else ext
     safe_name = f"{uuid.uuid4().hex}{norm_ext}"
-    (REELS_MEDIA_DIR / safe_name).write_bytes(data)
-
-    base_url = str(request.base_url).rstrip("/")
-    if request.headers.get("x-forwarded-proto") == "https" and base_url.startswith("http://"):
-        base_url = "https://" + base_url[len("http://") :]
-    return {"cover_url": f"{base_url}/api/v1/reels/media/{safe_name}", "filename": safe_name}
+    content_type = "image/jpeg" if norm_ext == ".jpg" else "image/png"
+    cover_url = await _upload_media_asset(
+        data=data,
+        safe_name=safe_name,
+        content_type=content_type,
+        request=request,
+    )
+    return {"cover_url": cover_url, "filename": safe_name}
 
 
 @router.get("/media/{filename}")
@@ -349,13 +436,27 @@ async def ai_compose_reel(
     )
 
     content_parts: list[str | dict[str, Any]] = [{"type": "text", "text": prompt_text}]
+    video_bytes: bytes | None = None
+    video_mime = "video/mp4"
     if payload.filename and re.fullmatch(r"[a-f0-9]{32}\.(mp4|mov)", payload.filename):
         fpath = REELS_MEDIA_DIR / payload.filename
+        video_mime = "video/mp4" if payload.filename.endswith(".mp4") else "video/quicktime"
         if fpath.exists() and fpath.stat().st_size <= 15 * 1024 * 1024:
-            mime = "video/mp4" if payload.filename.endswith(".mp4") else "video/quicktime"
-            b64_data = base64.b64encode(fpath.read_bytes()).decode("ascii")
-            content_parts.append({"type": "media", "mime_type": mime, "data": b64_data})
-            llm = get_chat_model("gemini", "gemini-3.5-flash-lite", temperature=0.6)
+            video_bytes = fpath.read_bytes()
+    if video_bytes is None and payload.video_url and payload.video_url.startswith("https://"):
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                v_resp = await client.get(payload.video_url)
+                if not v_resp.is_error and len(v_resp.content) <= 15 * 1024 * 1024:
+                    video_bytes = v_resp.content
+                    if payload.video_url.lower().endswith(".mov"):
+                        video_mime = "video/quicktime"
+        except httpx.HTTPError:
+            pass
+    if video_bytes is not None:
+        b64_data = base64.b64encode(video_bytes).decode("ascii")
+        content_parts.append({"type": "media", "mime_type": video_mime, "data": b64_data})
+        llm = get_chat_model("gemini", "gemini-3.5-flash-lite", temperature=0.6)
 
     try:
         resp = await llm.ainvoke(
@@ -529,5 +630,8 @@ async def delete_reel(
     )
     if reel is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reel not found")
+    v_url, c_url = reel.video_url, reel.cover_url
     await db.delete(reel)
     await db.commit()
+    await _delete_media_asset(v_url)
+    await _delete_media_asset(c_url)
