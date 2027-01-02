@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Loader2, Mail } from "lucide-react";
+import { Check, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
 import { apiFetch, TokenPair } from "@/lib/api";
 import { syncWorkspaceSession } from "@/lib/auth";
 
@@ -12,13 +12,26 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [workspaceName, setWorkspaceName] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+
+  const passwordChecks = {
+    length: password.length >= 8,
+    upper: /[A-Z]/.test(password),
+    number: /\d/.test(password),
+    symbol: /[^A-Za-z0-9]/.test(password),
+  };
+  const strengthScore = Object.values(passwordChecks).filter(Boolean).length;
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -39,7 +52,10 @@ export default function LoginPage() {
       localStorage.setItem("instapilot_access_token", accessToken);
       localStorage.setItem("instapilot_refresh_token", refreshToken);
       syncWorkspaceSession(accessToken)
-        .then(() => router.push("/"))
+        .then((me) => {
+          const onboarded = localStorage.getItem(`pilotgram_onboarding_${me.id}`);
+          router.push(onboarded ? "/" : "/onboarding");
+        })
         .catch(() => {
           setError("Could not initialize your workspace session.");
           setLoading(false);
@@ -67,6 +83,21 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     setInfoMsg(null);
+    if (mode === "register") {
+      if (strengthScore < 3) {
+        setError("Please use a stronger password (at least 8 characters with uppercase, number, or symbol).");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Passwords do not match.");
+        return;
+      }
+      if (!acceptTerms) {
+        setError("Please accept the Terms of Service and Privacy Policy to continue.");
+        return;
+      }
+    }
+
     setLoading(true);
     try {
       if (mode === "forgot") {
@@ -96,8 +127,10 @@ export default function LoginPage() {
       });
       localStorage.setItem("instapilot_access_token", tokens.access_token);
       localStorage.setItem("instapilot_refresh_token", tokens.refresh_token);
-      await syncWorkspaceSession(tokens.access_token);
-      router.push("/");
+      localStorage.setItem("pilotgram_remember_me", rememberMe ? "1" : "0");
+      const me = await syncWorkspaceSession(tokens.access_token);
+      const onboarded = localStorage.getItem(`pilotgram_onboarding_${me.id}`);
+      router.push(mode === "register" || !onboarded ? "/onboarding" : "/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
     } finally {
@@ -306,7 +339,112 @@ export default function LoginPage() {
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+
+                {mode === "register" && password.length > 0 && (
+                  <div className="pt-1.5 space-y-1.5">
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4].map((level) => (
+                        <div
+                          key={level}
+                          className={`h-1 flex-1 rounded-full transition-colors ${
+                            strengthScore >= level
+                              ? strengthScore <= 1
+                                ? "bg-rose-500"
+                                : strengthScore === 2
+                                  ? "bg-amber-500"
+                                  : strengthScore === 3
+                                    ? "bg-sky-500"
+                                    : "bg-emerald-500"
+                              : "bg-zinc-200"
+                          }`}
+                        />
+                      ))}
+                      <span className="ml-1.5 text-[10px] font-semibold text-zinc-500">
+                        {strengthScore <= 1 ? "Weak" : strengthScore === 2 ? "Fair" : strengthScore === 3 ? "Good" : "Strong"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
+                      {[
+                        { ok: passwordChecks.length, label: "8+ characters" },
+                        { ok: passwordChecks.upper, label: "Uppercase (A-Z)" },
+                        { ok: passwordChecks.number, label: "Number (0-9)" },
+                        { ok: passwordChecks.symbol, label: "Symbol (!@#$)" },
+                      ].map((rule) => (
+                        <span
+                          key={rule.label}
+                          className={`inline-flex items-center gap-1 ${rule.ok ? "text-emerald-600 font-medium" : "text-zinc-400"}`}
+                        >
+                          <Check className="h-3 w-3" />
+                          {rule.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
+            )}
+
+            {mode === "register" && (
+              <>
+                <div className="space-y-1">
+                  <label htmlFor="confirmPassword" className="block text-xs font-medium text-zinc-700">
+                    Confirm password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="confirmPassword"
+                      name="confirmPassword"
+                      type={showConfirmPassword ? "text" : "password"}
+                      required
+                      minLength={8}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter password"
+                      className="w-full h-11 rounded-lg border border-zinc-300 bg-white px-3.5 pr-10 text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-[#0066FF] focus:outline-none focus:ring-2 focus:ring-[#0066FF]/15"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700"
+                      aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                    >
+                      {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {confirmPassword.length > 0 && (
+                    <p className={`text-[11px] font-medium ${passwordsMatch ? "text-emerald-600" : "text-rose-600"}`}>
+                      {passwordsMatch ? "Passwords match" : "Passwords do not match"}
+                    </p>
+                  )}
+                </div>
+
+                <label className="flex items-start gap-2.5 pt-1 text-xs text-zinc-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={acceptTerms}
+                    onChange={(e) => setAcceptTerms(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#0066FF] focus:ring-[#0066FF]"
+                  />
+                  <span>
+                    I agree to PilotGram&apos;s{" "}
+                    <Link href="/terms" className="text-[#0066FF] hover:underline">Terms</Link>,{" "}
+                    <Link href="/privacy" className="text-[#0066FF] hover:underline">Privacy Policy</Link>, and{" "}
+                    <Link href="/data-deletion" className="text-[#0066FF] hover:underline">Data Deletion</Link>.
+                  </span>
+                </label>
+              </>
+            )}
+
+            {mode === "login" && (
+              <label className="flex items-center gap-2 text-xs text-zinc-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-4 w-4 rounded border-zinc-300 text-[#0066FF] focus:ring-[#0066FF]"
+                />
+                <span>Keep me signed in for 30 days</span>
+              </label>
             )}
 
             <button
@@ -314,7 +452,13 @@ export default function LoginPage() {
               disabled={loading}
               className="w-full h-11 rounded-lg bg-[#0066FF] hover:bg-[#0055D4] text-sm font-semibold text-white flex items-center justify-center gap-2 transition disabled:opacity-50"
             >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : mode === "login" ? (
+                <Lock className="h-4 w-4" />
+              ) : (
+                <Mail className="h-4 w-4" />
+              )}
               <span>
                 {loading
                   ? "Please wait..."
@@ -326,6 +470,11 @@ export default function LoginPage() {
               </span>
             </button>
           </form>
+
+          <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-400">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+            <span>256-bit TLS encrypted · Official Meta OAuth</span>
+          </div>
 
           {mode !== "forgot" && (
             <>
