@@ -310,5 +310,6 @@ async def get_me(
         id=current_user.id,
         email=current_user.email,
         full_name=current_user.full_name,
+        is_platform_admin=current_user.email.lower() in get_settings().platform_admin_email_set,
         workspaces=workspaces,
     )

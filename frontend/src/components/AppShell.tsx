@@ -16,6 +16,7 @@ import {
   MessageSquare,
   Plus,
   Settings,
+  ShieldAlert,
   Sparkles,
   UserCheck,
   X,
@@ -53,6 +54,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [checkedAuth, setCheckedAuth] = useState(false);
   const [hasAuth, setHasAuth] = useState(false);
+  const [platformStatus, setPlatformStatus] = useState<{
+    maintenance_mode: boolean;
+    maintenance_message: string;
+    announcement: string;
+  } | null>(null);
+
+  useEffect(() => {
+    apiFetch<{
+      maintenance_mode: boolean;
+      maintenance_message: string;
+      announcement: string;
+    }>("/admin/status")
+      .then(setPlatformStatus)
+      .catch(() => undefined);
+  }, [pathname]);
 
   useEffect(() => {
     const auth = getStoredAuth();
@@ -112,6 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (
     pathname === "/welcome" ||
     pathname === "/login" ||
+    pathname === "/onboarding" ||
     pathname === "/privacy" ||
     pathname === "/terms" ||
     pathname === "/cookies" ||
@@ -274,6 +291,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
+
+          {me?.is_platform_admin && (
+            <Link
+              href="/admin"
+              className={`mt-3 flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                pathname === "/admin"
+                  ? "bg-zinc-950 text-white"
+                  : "text-amber-700 bg-amber-50 hover:bg-amber-100"
+              }`}
+            >
+              <ShieldAlert className="h-4 w-4 shrink-0" />
+              <span>Platform Admin</span>
+            </Link>
+          )}
         </nav>
 
         <div className="m-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 text-xs space-y-2">
@@ -333,7 +364,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 p-6">{children}</main>
+        {platformStatus?.announcement && (
+          <div className="border-b border-blue-200 bg-blue-50 px-6 py-2 text-center text-xs font-medium text-blue-900">
+            {platformStatus.announcement}
+          </div>
+        )}
+
+        {platformStatus?.maintenance_mode && !me?.is_platform_admin ? (
+          <main className="flex flex-1 items-center justify-center p-6">
+            <div className="max-w-md rounded-2xl border border-amber-200 bg-white p-8 text-center shadow-sm space-y-3">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+                <ShieldAlert className="h-6 w-6" />
+              </div>
+              <h1 className="text-xl font-bold text-zinc-950">Scheduled Maintenance</h1>
+              <p className="text-sm text-zinc-600">{platformStatus.maintenance_message}</p>
+            </div>
+          </main>
+        ) : (
+          <main className="flex-1 p-6">{children}</main>
+        )}
       </div>
 
       {me && activeAccount && (

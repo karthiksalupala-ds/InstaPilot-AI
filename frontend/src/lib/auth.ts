@@ -11,6 +11,7 @@ export interface UserMe {
   id: string;
   email: string;
   full_name: string;
+  is_platform_admin?: boolean;
   workspaces: WorkspaceSummary[];
 }
 

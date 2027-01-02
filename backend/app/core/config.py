@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
     supabase_reels_bucket: str = "reels-media"
 
+    platform_admin_emails: str = "karthiksalupala@gmail.com"
+
     model_config = SettingsConfigDict(
         env_file="../.env",
         env_file_encoding="utf-8",
@@ -47,6 +49,14 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def platform_admin_email_set(self) -> set[str]:
+        return {
+            email.strip().lower()
+            for email in self.platform_admin_emails.split(",")
+            if email.strip()
+        }
 
 
 @lru_cache
