@@ -148,12 +148,12 @@ export default function LoginPage() {
           <span className="text-lg font-extrabold tracking-tight text-zinc-950">PilotGram</span>
         </Link>
 
-        <div className="my-auto max-w-xs space-y-5">
+        <div className="my-auto max-w-sm space-y-5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/logo.jpg"
-            alt="PilotGram Favicon"
-            className="h-24 w-24 rounded-3xl object-cover shadow-md border border-black/5"
+            src="/login-hero.jpg"
+            alt="PilotGram"
+            className="w-full max-w-[300px] rounded-2xl object-cover mix-blend-multiply"
           />
           <div className="space-y-2">
             <h1 className="text-4xl font-extrabold tracking-tight text-zinc-900">
