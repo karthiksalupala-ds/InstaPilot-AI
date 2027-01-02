@@ -4,14 +4,16 @@ from urllib.parse import urlencode
 
 import httpx
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, EmailStr, Field
+from redis.exceptions import RedisError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core.config import get_settings
+from app.core.redis import create_redis_client
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -36,6 +38,30 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 def _slugify(name: str) -> str:
     base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "workspace"
     return f"{base}-{uuid.uuid4().hex[:6]}"
+
+
+async def _check_auth_rate_limit(
+    request: Request, bucket: str, limit: int = 15, window_sec: int = 300
+) -> None:
+    """Rate-limit auth attempts per client IP in Redis (fails open if Redis is unavailable)."""
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    client_ip = forwarded or (request.client.host if request.client else "unknown")
+    key = f"ratelimit:auth:{bucket}:{client_ip}"
+    try:
+        redis_client = create_redis_client()
+        try:
+            count = await redis_client.incr(key)
+            if count == 1:
+                await redis_client.expire(key, window_sec)
+            if int(count) > limit:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Too many authentication attempts. Please try again in a few minutes.",
+                )
+        finally:
+            await redis_client.aclose()
+    except (RedisError, OSError):
+        return
 
 
 @router.post("/bootstrap", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
@@ -91,9 +117,11 @@ class ForgotPasswordRequest(BaseModel):
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def register_user(
     payload: RegisterRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
     """Self-serve SaaS registration: creates user and personal workspace."""
+    await _check_auth_rate_limit(request, "register", limit=10, window_sec=300)
     existing = await db.scalar(select(User).where(User.email == payload.email.lower()))
     if existing is not None:
         raise HTTPException(
@@ -128,8 +156,9 @@ async def register_user(
 
 
 @router.post("/forgot-password")
-async def forgot_password(payload: ForgotPasswordRequest) -> dict[str, str]:
+async def forgot_password(payload: ForgotPasswordRequest, request: Request) -> dict[str, str]:
     """Request a password reset email (non-enumerating response)."""
+    await _check_auth_rate_limit(request, "forgot", limit=5, window_sec=300)
     _ = payload.email
     return {
         "status": "ok",
@@ -219,8 +248,13 @@ async def google_oauth_callback(
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)) -> TokenResponse:
+async def login(
+    payload: LoginRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> TokenResponse:
     """Authenticate an existing user with email and password."""
+    await _check_auth_rate_limit(request, "login", limit=15, window_sec=300)
     user = await db.scalar(
         select(User).where(User.email == payload.email.lower(), User.is_active.is_(True))
     )

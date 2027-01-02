@@ -101,6 +101,11 @@ async def invite_member(
     """Invite/add a user to the workspace (owner/admin only)."""
     if caller.workspace_id != workspace_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Workspace mismatch")
+    if payload.role == "owner" and caller.role != "owner":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a workspace owner can assign the owner role",
+        )
 
     user = await db.scalar(select(User).where(User.email == payload.email.lower()))
     if user is None:
@@ -140,6 +145,11 @@ async def update_member_role(
     """Update a workspace member's role (owner/admin only)."""
     if caller.workspace_id != workspace_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Workspace mismatch")
+    if payload.role == "owner" and caller.role != "owner":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a workspace owner can assign the owner role",
+        )
 
     row = (
         await db.execute(
@@ -152,6 +162,11 @@ async def update_member_role(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
 
     member, user = row
+    if (member.role == "owner" or payload.role == "owner") and caller.role != "owner":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a workspace owner can modify or assign the owner role",
+        )
     member.role = payload.role
     await db.commit()
     return MemberResponse(

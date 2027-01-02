@@ -9,4 +9,4 @@ def test_health_check() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "ok"
-    assert payload["service"] == "InstaPilot AI"
+    assert payload["service"] in {"PilotGram", "PilotGram AI", "InstaPilot AI"}

@@ -25,6 +25,7 @@ from app.models.operations import AutomationRule, ScheduledReel
 from app.models.tenant import WorkspaceMember
 from app.services.instagram_messaging import MetaAPIError, MetaInstagramMessagingClient
 from app.services.llm_factory import get_chat_model
+from app.services.rag_service import validate_public_url
 
 router = APIRouter(prefix="/reels", tags=["reels"])
 REELS_MEDIA_DIR = Path("reels_media")
@@ -445,13 +446,14 @@ async def ai_compose_reel(
             video_bytes = fpath.read_bytes()
     if video_bytes is None and payload.video_url and payload.video_url.startswith("https://"):
         try:
-            async with httpx.AsyncClient(timeout=20.0) as client:
-                v_resp = await client.get(payload.video_url)
+            safe_video_url = validate_public_url(payload.video_url)
+            async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as client:
+                v_resp = await client.get(safe_video_url)
                 if not v_resp.is_error and len(v_resp.content) <= 15 * 1024 * 1024:
                     video_bytes = v_resp.content
-                    if payload.video_url.lower().endswith(".mov"):
+                    if safe_video_url.lower().endswith(".mov"):
                         video_mime = "video/quicktime"
-        except httpx.HTTPError:
+        except (httpx.HTTPError, ValueError):
             pass
     if video_bytes is not None:
         b64_data = base64.b64encode(video_bytes).decode("ascii")
@@ -566,6 +568,12 @@ async def create_reel(
     if account is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
 
+    try:
+        safe_video_url = validate_public_url(payload.video_url)
+        safe_cover_url = validate_public_url(payload.cover_url) if payload.cover_url else None
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
     reel_meta = payload.auto_dm.model_dump()
     reel_meta["share_to_feed"] = payload.share_to_feed
     if payload.series_name and payload.series_name.strip():
@@ -574,8 +582,8 @@ async def create_reel(
     reel = ScheduledReel(
         workspace_id=caller.workspace_id,
         instagram_account_id=account.id,
-        video_url=payload.video_url.strip(),
-        cover_url=payload.cover_url.strip() if payload.cover_url else None,
+        video_url=safe_video_url,
+        cover_url=safe_cover_url,
         caption=payload.caption,
         status="scheduled",
         scheduled_at=payload.scheduled_at or datetime.now(UTC),
